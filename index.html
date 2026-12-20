@@ -1,0 +1,2288 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nola Rose | وردة نولا — Riyadh</title>
+  <!-- Google Fonts: Cairo, Inter, Playfair Display -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+  <!-- Leaflet CSS for Interactive Riyadh Delivery Map -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --hero-bg: #7a917e;
+      --forest: #2d3e36;
+      --forest-dark: #223029;
+      --blush: #ecc5c9;
+      --blush-dark: #d9a7ac;
+      --cream: #f8f5f0;
+      --card: #ffffff;
+      --border: #e5e0d8;
+      --muted: #64748b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Cairo', 'Inter', sans-serif;
+      background: var(--cream);
+      color: var(--forest-dark);
+      overflow-x: hidden;
+    }
+    html[lang="en"] body { font-family: 'Inter', 'Cairo', sans-serif; }
+    .font-serif-display { font-family: 'Playfair Display', 'Cairo', serif; }
+    .hero-section { background-color: var(--hero-bg); transition: background-color 0.35s ease; }
+    .modal-backdrop, .admin-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.68);
+      backdrop-filter: blur(4px);
+      z-index: 1000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+    }
+    .admin-backdrop { z-index: 1200; }
+    .lightbox-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 14, 18, 0.94);
+      z-index: 1500;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open, .admin-backdrop.open, .lightbox-backdrop.open { display: flex; }
+    #deliveryMap {
+      width: 100%;
+      height: 250px;
+      border-radius: 14px;
+      z-index: 1;
+      border: 1px solid var(--border);
+    }
+    .toast-msg {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #1e293b;
+      color: #fff;
+      padding: 10px 22px;
+      border-radius: 9999px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s ease;
+      z-index: 2000;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.22);
+      white-space: nowrap;
+    }
+    .toast-msg.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .hide-scrollbar::-webkit-scrollbar { display: none; }
+    .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .line-clamp-2 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .slot-btn.active {
+      background-color: #2d3e36;
+      color: #ffffff;
+      border-color: #2d3e36;
+    }
+    /* Full Image Display (no cropping anywhere) */
+    #productsGrid img,
+    #qvImg,
+    #heroStoreImg,
+    #adminProductsList img,
+    #cartItemsContainer img {
+      object-fit: contain !important;
+      background-color: #faf8f5;
+    }
+    #heroStoreImg {
+      background-color: #e8efe6;
+    }
+    .qv-thumb.active {
+      border-color: #2d3e36 !important;
+      box-shadow: 0 0 0 2px rgba(45,62,54,0.25);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 1. Dismissible Top Announcement / Substitution Bar -->
+  <div id="announcementBar" class="bg-[#223029] text-[#f8f5f0] text-xs px-4 py-2 flex items-center justify-between gap-3 border-b border-white/10">
+    <div class="max-w-7xl mx-auto w-full flex items-center justify-between gap-3">
+      <p id="announcementText" class="flex-1 text-center font-semibold leading-snug">
+        🌸 تنويه: قد يتم استبدال بعض أنواع أو ألوان الزهور الموسمية بما يماثلها جمالاً وقيمة.
+      </p>
+      <button type="button" onclick="dismissAnnouncement()" aria-label="Dismiss" class="w-6 h-6 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold flex items-center justify-center shrink-0">×</button>
+    </div>
+  </div>
+
+  <!-- 2. Header (NO visible Admin button or link anywhere on storefront or footer) -->
+  <header class="sticky top-0 z-50 bg-[#2d3e36] text-white shadow-md">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 cursor-pointer" onclick="openProfileModal()">
+        <img id="headerLogo" src="" alt="Nola Rose" class="w-11 h-11 rounded-full object-cover border-2 border-[#ecc5c9] bg-[#7a917e]" />
+        <div>
+          <h1 id="hdrBrand" class="text-lg font-bold leading-tight font-serif-display">وردة نولا | Nola Rose</h1>
+          <p id="hdrTag" class="text-[11px] tracking-wider uppercase text-white/80">زهور | هدايا | مناسبات</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="toggleLang()" id="langToggleBtn" class="px-3.5 py-2 rounded-full border border-white/30 text-sm font-semibold hover:bg-white/10 transition">
+          English
+        </button>
+        <button type="button" onclick="openCartModal()" class="flex items-center gap-2 px-4 py-2 rounded-full bg-[#ecc5c9] text-[#223029] font-bold text-sm hover:bg-[#e2b3b8] transition shadow">
+          <span>🛍️</span>
+          <span id="cartCount">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 3. Hero Section -->
+  <section class="hero-section text-[#223029]">
+    <div class="max-w-7xl mx-auto px-4 py-12 md:py-16 grid md:grid-cols-2 gap-8 items-center">
+      <div class="space-y-5">
+        <span id="heroBadge" class="inline-block px-4 py-1.5 rounded-full bg-white/85 text-[#2d3e36] text-xs font-bold shadow-sm">
+          بوتيك زهور وهدايا وتنسيق مناسبات • الرياض
+        </span>
+        <p id="heroEyebrow" class="text-xs font-bold tracking-[0.2em] uppercase text-[#2d3e36]/80">— أكثر من مجرد ورد —</p>
+        <h2 id="heroTitle" class="text-3xl md:text-5xl font-bold leading-tight text-white font-serif-display drop-shadow-sm">
+          ننسّق لحظاتك السعيدة بأناقة زهرية راقية
+        </h2>
+        <p id="heroSubtitle" class="text-base md:text-lg text-[#1f2937] leading-relaxed">
+          في نولا روز نبتكر باقات ورد طبيعي، هدايا مواليد ومنزل، وتنسيقات مناسبات تصل إلى جميع أحياء الرياض بعناية وأناقة.
+        </p>
+        <div class="flex flex-wrap gap-3 pt-2">
+          <a href="#catalog" id="heroCtaPrimary" class="px-6 py-3 rounded-full bg-[#ecc5c9] text-[#223029] font-bold shadow hover:bg-[#e3b5ba] transition">
+            تصفح الباقات والأسعار
+          </a>
+          <a href="#" onclick="openDirectWhatsApp(event)" class="px-6 py-3 rounded-full bg-white/90 text-[#223029] font-bold shadow hover:bg-white transition flex items-center gap-2">
+            <span>💬</span>
+            <span id="heroCtaWaText">طلب خاص عبر واتساب</span>
+          </a>
+        </div>
+        <div class="grid grid-cols-3 gap-3 pt-4">
+          <div class="bg-white/75 backdrop-blur-sm rounded-2xl p-3 border border-white/60">
+            <div id="feat1Title" class="font-bold text-xs sm:text-sm text-[#2d3e36]">بطاقة إهداء</div>
+            <div id="feat1Desc" class="text-[11px] text-[#475569]">طباعة مجانية حسب الطلب</div>
+          </div>
+          <div class="bg-white/75 backdrop-blur-sm rounded-2xl p-3 border border-white/60">
+            <div id="feat2Title" class="font-bold text-xs sm:text-sm text-[#2d3e36]">توصيل الرياض</div>
+            <div id="feat2Desc" class="text-[11px] text-[#475569]">توصيل مبرد وسريع</div>
+          </div>
+          <div class="bg-white/75 backdrop-blur-sm rounded-2xl p-3 border border-white/60">
+            <div id="feat3Title" class="font-bold text-xs sm:text-sm text-[#2d3e36]">ورد يومي</div>
+            <div id="feat3Desc" class="text-[11px] text-[#475569]">قطف طازج يومياً</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Hero Storefront Card -->
+      <div class="flex justify-center">
+        <div class="w-full max-w-md rounded-3xl overflow-hidden shadow-2xl border-4 border-white/80 bg-[#eef3ed]">
+          <img id="heroStoreImg" src="" alt="Ishbiliyah Boutique | Nola Rose" class="w-full h-72 md:h-96 object-contain p-2 bg-[#e8efe6]" />
+          <div class="bg-white/95 px-5 py-3.5 flex items-center justify-between text-xs">
+            <span id="heroCardCaptionTitle" class="font-bold text-[#2d3e36] text-sm">بوتيك إشبيلية</span>
+            <span id="heroCardCaptionSub" class="text-[#64748b] font-semibold">وردة نولا • الرياض</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. Catalog Section -->
+  <main id="catalog" class="max-w-7xl mx-auto px-4 py-12">
+    <div class="text-center max-w-2xl mx-auto mb-8">
+      <p id="catEyebrow" class="text-xs font-bold tracking-[0.22em] uppercase text-[#c48d93] mb-2">تشكيلة نولا روز</p>
+      <h2 id="catTitle" class="text-3xl md:text-4xl font-bold text-[#2d3e36] font-serif-display mb-3">مجموعة وردة نولا المختارة</h2>
+      <p id="catSubtitle" class="text-sm text-[#64748b]">اختر ما يناسب ذوقك من باقات الورد، الفازات، هدايا المواليد والمنزل، وتنسيقات المناسبات واطلب مباشرة عبر واتساب.</p>
+    </div>
+
+    <!-- Circular Category Icon Strip -->
+    <div id="circularCategoryStrip" class="flex items-start gap-4 overflow-x-auto hide-scrollbar pb-4 mb-4 px-1"></div>
+
+    <!-- Search & Category Pills -->
+    <div class="bg-white rounded-3xl p-4 shadow-sm border border-[#e5e0d8] mb-8 space-y-4">
+      <div class="flex items-center gap-3">
+        <input type="text" id="catalogSearch" oninput="renderProducts()" placeholder="ابحث عن باقة أو هدية..." class="w-full px-5 py-3 rounded-full border border-[#e5e0d8] bg-[#faf8f5] focus:outline-none focus:ring-2 focus:ring-[#7a917e] text-sm" />
+      </div>
+      <div id="categoryTabs" class="flex items-center gap-2 overflow-x-auto hide-scrollbar pb-1"></div>
+    </div>
+
+    <!-- Products Grid -->
+    <div id="productsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"></div>
+  </main>
+
+  <!-- Events Section -->
+  <section id="events" class="bg-[#2d3e36] text-white py-14">
+    <div class="max-w-7xl mx-auto px-4">
+      <div class="text-center max-w-2xl mx-auto mb-10">
+        <span id="evBadge" class="inline-block px-4 py-1.5 rounded-full bg-[#ecc5c9] text-[#223029] text-xs font-bold mb-3">تقسيط ميسّر عبر تمارا Tamara</span>
+        <h2 id="evTitle" class="text-3xl md:text-4xl font-bold font-serif-display mb-2">قسم الأعراس والمناسبات الفاخرة</h2>
+        <p id="evSubtitle" class="text-sm text-white/80">باقات متكاملة لتنسيق حفلات الزواج، أعياد الميلاد، ومناسبات الشركات في الرياض.</p>
+      </div>
+      <div id="eventsGrid" class="grid grid-cols-1 md:grid-cols-3 gap-6"></div>
+    </div>
+  </section>
+
+  <!-- Footer (NO Admin link/button) -->
+  <footer class="bg-[#1e2924] text-white/85 py-10">
+    <div class="max-w-7xl mx-auto px-4 flex flex-col md:flex-row items-center justify-between gap-6">
+      <div>
+        <h3 id="ftrBrand" class="text-xl font-bold text-white font-serif-display">وردة نولا | Nola Rose</h3>
+        <p id="ftrAddress" class="text-xs text-white/70 mt-1">قلعة الفسطاط، إشبيلية، الرياض — المملكة العربية السعودية</p>
+        <div id="footerSocialLinks" class="flex flex-wrap gap-2 mt-3"></div>
+      </div>
+      <div class="flex flex-wrap items-center gap-3 text-sm">
+        <button type="button" onclick="openProfileModal()" id="ftrProfileBtn" class="px-4 py-2 rounded-full border border-white/25 hover:bg-white/10 transition">معلومات المتجر</button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- 5. Bilingual Built-in Live Support Chat Widget -->
+  <div id="supportWidget" class="fixed bottom-5 right-5 z-40 flex flex-col items-end gap-3">
+    <div id="supportPopup" class="hidden w-[335px] max-w-[calc(100vw-2.5rem)] bg-white rounded-3xl shadow-2xl border border-[#e5e0d8] overflow-hidden flex flex-col">
+      <div class="bg-[#2d3e36] text-white px-4 py-3.5 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-full bg-[#ecc5c9] text-[#223029] flex items-center justify-center text-lg font-bold shadow-sm">🌸</div>
+          <div>
+            <div id="supTitle" class="font-bold text-sm leading-tight">دعم نولا روز المباشر</div>
+            <div class="text-[11px] text-[#bbf7d0] flex items-center gap-1">
+              <span class="w-1.5 h-1.5 rounded-full bg-[#4ade80] inline-block"></span>
+              <span id="supStatusText">متاح الآن • رد فوري</span>
+            </div>
+          </div>
+        </div>
+        <button type="button" onclick="toggleSupportChat()" aria-label="Close Support" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold flex items-center justify-center">×</button>
+      </div>
+
+      <div id="supportMessages" class="p-4 bg-[#faf8f5] max-h-64 overflow-y-auto space-y-2.5 text-xs"></div>
+
+      <div class="px-3 py-2.5 bg-white border-t border-[#e5e0d8]">
+        <div id="supFaqHeading" class="text-[11px] font-bold text-[#64748b] mb-1.5">أسئلة سريعة (رد فوري):</div>
+        <div id="supportFaqButtons" class="flex flex-wrap gap-1.5"></div>
+      </div>
+
+      <div class="p-3 bg-white border-t border-[#e5e0d8] flex items-center gap-2">
+        <input type="text" id="supportCustomInput" onkeydown="if(event.key==='Enter') sendSupportToWhatsApp()" placeholder="اكتب رسالتك هنا..." class="flex-1 px-3.5 py-2 rounded-full border border-[#e5e0d8] bg-[#faf8f5] text-xs focus:outline-none focus:ring-2 focus:ring-[#2d3e36]" />
+        <button type="button" onclick="sendSupportToWhatsApp()" id="supSendBtn" class="px-3.5 py-2 rounded-full bg-[#25D366] text-white text-xs font-bold shadow hover:opacity-95 transition shrink-0">إرسال</button>
+      </div>
+    </div>
+
+    <button type="button" onclick="toggleSupportChat()" id="supportLauncherBtn" aria-label="Customer Support" class="h-14 px-5 rounded-full bg-[#2d3e36] text-white shadow-xl border-2 border-[#ecc5c9] flex items-center gap-2 hover:scale-105 transition font-bold text-sm">
+      <span class="text-xl">💬</span>
+      <span id="supLauncherText">الدعم المباشر</span>
+    </button>
+  </div>
+
+  <!-- Store Profile Modal -->
+  <div id="profileModal" class="modal-backdrop" onclick="if(event.target===this) closeProfileModal()">
+    <div class="bg-white rounded-3xl w-full max-w-md p-6 shadow-2xl relative">
+      <button type="button" onclick="closeProfileModal()" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-[#f1f5f9] hover:bg-[#e2e8f0] font-bold">×</button>
+      <div class="flex flex-col items-center text-center space-y-3">
+        <img id="profileLogoImg" src="" alt="Nola Rose" class="w-24 h-24 rounded-full object-cover border-4 border-[#ecc5c9] shadow" />
+        <h3 id="profTitle" class="text-2xl font-bold text-[#2d3e36] font-serif-display">وردة نولا | Nola Rose</h3>
+        <p id="profBio" class="text-sm text-[#64748b]">بوتيك زهور طبيعية، هدايا مواليد ومنزل، وتنسيق مناسبات في الرياض (إشبيلية).</p>
+        <div class="w-full text-sm bg-[#faf8f5] border border-[#e5e0d8] rounded-2xl p-4 space-y-2 text-start">
+          <p><strong id="profLblLoc">الموقع:</strong> <span id="profLocText">إشبيلية، الرياض</span></p>
+          <p><strong id="profLblWa">واتساب:</strong> <span id="profWaText">966583355897</span></p>
+          <p><strong id="profLblHours">أوقات العمل:</strong> <span id="profHoursText">يومياً 10:00 ص – 11:30 م</span></p>
+        </div>
+        <div id="profileSocialLinks" class="w-full flex flex-wrap justify-center gap-2"></div>
+        <button type="button" onclick="openDirectWhatsApp(event)" id="profWaBtn" class="w-full py-3 rounded-full bg-[#25D366] text-white font-bold shadow hover:opacity-95 transition">تواصل عبر واتساب</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Product Quick View Modal (with Multi-Image Gallery & Full-Screen Zoom) -->
+  <div id="quickViewModal" class="modal-backdrop" onclick="if(event.target===this) closeQuickView()">
+    <div class="bg-white rounded-3xl w-full max-w-3xl max-h-[92vh] overflow-y-auto shadow-2xl grid md:grid-cols-2 relative">
+      <button type="button" onclick="closeQuickView()" class="absolute top-3 right-3 z-10 w-9 h-9 rounded-full bg-white/95 hover:bg-white shadow font-bold text-lg">×</button>
+      <div class="bg-[#faf8f5] p-3 flex flex-col gap-3 items-center justify-center">
+        <div class="relative w-full flex items-center justify-center cursor-zoom-in" onclick="openLightboxFromQV()">
+          <img id="qvImg" src="" alt="Product" class="w-full max-h-[380px] object-contain rounded-2xl bg-[#faf8f5]" />
+          <span id="qvZoomHint" class="absolute bottom-2 left-2 px-2.5 py-1 rounded-full bg-black/60 text-white text-[11px] font-semibold">🔍 اضغط للتكبير</span>
+        </div>
+        <div id="qvThumbs" class="flex items-center gap-2 overflow-x-auto hide-scrollbar w-full justify-center py-1"></div>
+      </div>
+      <div class="p-6 flex flex-col justify-between gap-4">
+        <div class="space-y-3">
+          <span id="qvCat" class="inline-block px-3 py-1 rounded-full bg-[#eef2ee] text-[#2d3e36] text-xs font-bold"></span>
+          <h3 id="qvTitle" class="text-2xl font-bold text-[#2d3e36]"></h3>
+          <p id="qvPrice" class="text-xl font-extrabold text-[#b47b82]"></p>
+          <p id="qvDesc" class="text-sm text-[#475569] leading-relaxed whitespace-pre-line"></p>
+        </div>
+        <button type="button" id="qvAddBtn" class="w-full py-3.5 rounded-full bg-[#2d3e36] text-white font-bold hover:bg-[#223029] transition shadow">
+          أضف للسلة
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Full-Screen Image Lightbox -->
+  <div id="lightboxModal" class="lightbox-backdrop" onclick="if(event.target===this) closeLightbox()">
+    <button type="button" onclick="closeLightbox()" class="absolute top-4 right-4 z-10 w-10 h-10 rounded-full bg-white/15 hover:bg-white/30 text-white font-bold text-xl flex items-center justify-center">×</button>
+    <button type="button" id="lbPrevBtn" onclick="stepLightbox(-1)" class="hidden absolute left-3 sm:left-6 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/15 hover:bg-white/30 text-white font-bold text-xl flex items-center justify-center">‹</button>
+    <img id="lightboxImg" src="" alt="Full Image" class="max-w-full max-h-[88vh] object-contain rounded-xl shadow-2xl" />
+    <button type="button" id="lbNextBtn" onclick="stepLightbox(1)" class="hidden absolute right-3 sm:right-6 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/15 hover:bg-white/30 text-white font-bold text-xl flex items-center justify-center">›</button>
+    <div id="lbCounter" class="absolute bottom-4 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-black/50 text-white text-xs font-semibold"></div>
+  </div>
+
+  <!-- 6. Guest Checkout Shopping Cart Modal -->
+  <div id="cartModal" class="modal-backdrop" onclick="if(event.target===this) closeCartModal()">
+    <div class="bg-white rounded-3xl w-full max-w-2xl max-h-[92vh] overflow-y-auto shadow-2xl">
+      <div class="sticky top-0 z-10 bg-white border-b border-[#e5e0d8] px-6 py-4 flex items-center justify-between">
+        <h3 id="cartModalTitle" class="text-xl font-bold text-[#2d3e36]">سلة المشتريات وإتمام الطلب</h3>
+        <button type="button" onclick="closeCartModal()" class="w-9 h-9 rounded-full bg-[#f1f5f9] hover:bg-[#e2e8f0] font-bold">×</button>
+      </div>
+      <div class="p-6 space-y-5">
+        <div id="cartItemsContainer" class="space-y-3"></div>
+
+        <div>
+          <label id="lblGiftCard" class="block text-sm font-bold text-[#2d3e36] mb-1.5">عبارة البطاقة (اختياري)</label>
+          <textarea id="giftCardMsg" rows="2" class="w-full px-4 py-2.5 rounded-2xl border border-[#e5e0d8] bg-[#faf8f5] text-sm" placeholder="اكتب رسالتك على البطاقة المجانية..."></textarea>
+        </div>
+
+        <div class="bg-[#faf8f5] border border-[#e5e0d8] rounded-2xl p-4 space-y-2.5">
+          <label id="lblGiftCardPhoto" class="block text-sm font-bold text-[#2d3e36]">صورة بطاقة الإهداء (اختياري)</label>
+          <div class="flex flex-wrap items-center gap-3">
+            <label class="px-4 py-2 rounded-full bg-[#2d3e36] text-white text-xs font-bold cursor-pointer hover:bg-[#223029] transition shadow-sm">
+              <span id="lblChooseGiftPhoto">📷 اختيار صورة</span>
+              <input type="file" id="giftCardPhotoInput" accept="image/*" class="hidden" onchange="handleGiftCardPhotoChange(event)" />
+            </label>
+            <button type="button" id="btnRemoveGiftPhoto" onclick="removeGiftCardPhoto()" class="hidden px-3 py-1.5 rounded-full bg-red-50 text-red-600 text-xs font-bold hover:bg-red-100">إزالة الصورة</button>
+            <img id="giftCardPhotoPreview" src="" alt="Gift Card Preview" class="hidden w-16 h-16 rounded-xl object-cover border-2 border-[#ecc5c9] shadow-sm" />
+          </div>
+          <p id="giftCardPhotoNote" class="text-xs text-[#64748b] leading-snug">ملاحظة: بعد فتح واتساب لإرسال الطلب، يرجى إرفاق هذه الصورة أيضاً داخل المحادثة.</p>
+        </div>
+
+        <div class="grid sm:grid-cols-2 gap-3">
+          <div>
+            <label id="lblSenderPhone" class="block text-sm font-bold text-[#2d3e36] mb-1">رقم المرسل (05xxxx)</label>
+            <input type="tel" id="senderPhone" placeholder="05XXXXXXXX" class="w-full px-4 py-2.5 rounded-2xl border border-[#e5e0d8] bg-[#faf8f5] text-sm" />
+          </div>
+          <div>
+            <label id="lblCustPhone" class="block text-sm font-bold text-[#2d3e36] mb-1">رقم المستلم (05xxxx)</label>
+            <input type="tel" id="custPhone" placeholder="05XXXXXXXX" class="w-full px-4 py-2.5 rounded-2xl border border-[#e5e0d8] bg-[#faf8f5] text-sm" />
+          </div>
+          <div>
+            <label id="lblCustName" class="block text-sm font-bold text-[#2d3e36] mb-1">اسم المستلم</label>
+            <input type="text" id="custName" placeholder="الاسم الكامل" class="w-full px-4 py-2.5 rounded-2xl border border-[#e5e0d8] bg-[#faf8f5] text-sm" />
+          </div>
+          <div>
+            <label id="lblDeliveryDate" class="block text-sm font-bold text-[#2d3e36] mb-1">تاريخ التوصيل</label>
+            <input type="date" id="deliveryDate" onchange="updateFridaySlotNote()" class="w-full px-4 py-2.5 rounded-2xl border border-[#e5e0d8] bg-[#faf8f5] text-sm" />
+          </div>
+        </div>
+
+        <div class="bg-[#faf8f5] border border-[#e5e0d8] rounded-2xl p-4 space-y-2.5">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <label id="lblTimeSlot" class="text-sm font-bold text-[#2d3e36]">اختر موعد التوصيل</label>
+            <span id="fridaySlotNote" class="text-xs font-semibold text-[#64748b]">ما عدا يوم الجمعة يبدأ التوصيل من 2 مساءً</span>
+          </div>
+          <div class="grid sm:grid-cols-2 gap-2">
+            <button type="button" id="slotBtn1" onclick="selectTimeSlot('slot1')" class="slot-btn active px-4 py-2.5 rounded-2xl border border-[#e5e0d8] bg-white text-sm font-bold transition">من 2 مساءً إلى 6 مساءً</button>
+            <button type="button" id="slotBtn2" onclick="selectTimeSlot('slot2')" class="slot-btn px-4 py-2.5 rounded-2xl border border-[#e5e0d8] bg-white text-sm font-bold transition">من 6 مساءً إلى 10 مساءً</button>
+          </div>
+        </div>
+
+        <div class="bg-[#faf8f5] border border-[#e5e0d8] rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <h4 id="mapHeading" class="font-bold text-sm text-[#2d3e36]">تحديد موقع التوصيل في الرياض</h4>
+            <span id="mapRateBadge" class="px-3 py-1 rounded-full bg-white border border-[#e5e0d8] text-xs font-bold text-[#2d3e36]">1.5 SAR/km</span>
+          </div>
+          <div class="flex gap-2">
+            <input type="text" id="mapSearchInput" placeholder="ابحث عن حي في الرياض..." class="flex-1 px-4 py-2 rounded-full border border-[#e5e0d8] bg-white text-sm" />
+            <button type="button" onclick="searchDistrict()" id="mapSearchBtn" class="px-4 py-2 rounded-full bg-[#2d3e36] text-white text-sm font-bold">بحث</button>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="selectPresetPin(24.774, 46.765)" class="px-3 py-1 rounded-full bg-white border border-[#e5e0d8] text-xs font-semibold hover:bg-[#eef2ee]" id="pinHamra">الحمراء</button>
+            <button type="button" onclick="selectPresetPin(24.805, 46.612)" class="px-3 py-1 rounded-full bg-white border border-[#e5e0d8] text-xs font-semibold hover:bg-[#eef2ee]" id="pinMalqa">الملقا</button>
+            <button type="button" onclick="selectPresetPin(24.825, 46.652)" class="px-3 py-1 rounded-full bg-white border border-[#e5e0d8] text-xs font-semibold hover:bg-[#eef2ee]" id="pinYasmin">الياسمين</button>
+            <button type="button" onclick="selectPresetPin(24.845, 46.625)" class="px-3 py-1 rounded-full bg-white border border-[#e5e0d8] text-xs font-semibold hover:bg-[#eef2ee]" id="pinNarjis">النرجس</button>
+            <button type="button" onclick="selectPresetPin(24.815, 46.740)" class="px-3 py-1 rounded-full bg-white border border-[#e5e0d8] text-xs font-semibold hover:bg-[#eef2ee]" id="pinMunsiyah">المونسية</button>
+            <button type="button" onclick="locateUser()" id="btnMyLoc" class="px-3 py-1 rounded-full bg-[#2d3e36] text-white text-xs font-bold">موقعي الحالي</button>
+          </div>
+          <div id="deliveryMap"></div>
+          <p id="mapHint" class="text-xs text-[#64748b] text-center">اسحب الدبوس أو اضغط على الخريطة لتحديد موقع المستلم بدقة</p>
+        </div>
+
+        <div class="space-y-2">
+          <label id="lblPayMethod" class="block text-sm font-bold text-[#2d3e36]">طريقة الدفع</label>
+          <select id="paymentMethodSelect" onchange="renderSelectedBankDetails()" class="w-full px-4 py-2.5 rounded-2xl border border-[#e5e0d8] bg-white text-sm font-semibold"></select>
+          <div id="bankDetailsBox" class="hidden rounded-2xl border border-[#cbd5e1] bg-[#f8fafc] p-4 space-y-2 text-sm"></div>
+        </div>
+
+        <div class="bg-[#faf8f5] border border-[#e5e0d8] rounded-2xl p-4 space-y-2 text-sm">
+          <div class="flex justify-between"><span id="sumLblSchedule">الموعد</span><span id="sumSchedule" class="font-semibold">---</span></div>
+          <div class="flex justify-between"><span id="sumLblLoc">الموقع المحدد</span><span id="sumLoc" class="font-semibold">---</span></div>
+          <div class="flex justify-between"><span id="sumLblDist">المسافة</span><span id="sumDist" class="font-semibold">0.0 km</span></div>
+          <div class="flex justify-between"><span id="sumLblDelFee">رسوم التوصيل</span><span id="sumDelFee" class="font-semibold">0.00 SAR</span></div>
+          <div class="flex justify-between"><span id="sumLblSub">المجموع الفرعي</span><span id="sumSub" class="font-semibold">0.00 SAR</span></div>
+          <div class="flex justify-between text-base font-extrabold text-[#2d3e36] pt-2 border-t border-[#e5e0d8]">
+            <span id="sumLblTotal">الإجمالي</span>
+            <span id="sumTotal">0.00 SAR</span>
+          </div>
+        </div>
+
+        <button type="button" onclick="completeOrderViaWhatsApp()" id="checkoutBtn" class="w-full py-3.5 rounded-full bg-[#25D366] text-white font-bold text-base shadow-lg hover:opacity-95 transition">
+          إتمام الطلب عبر واتساب 💬
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 7. HIDDEN ADMIN PANEL MODAL (ONLY via #admin or ?admin=nola) -->
+  <div id="adminModal" class="admin-backdrop">
+    <div class="bg-[#f1f5f9] rounded-3xl w-full max-w-6xl h-[92vh] flex flex-col overflow-hidden shadow-2xl border border-slate-300">
+      <div class="bg-[#2d3e36] text-white px-5 py-4 flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div>
+          <h2 id="admTitle" class="text-xl font-bold leading-tight">لوحة تحكم نولا روز</h2>
+          <p id="admSubtitle" class="text-xs text-white/75 mt-0.5">مخفية تماماً عن العملاء — يتم الوصول إليها عبر #admin أو ?admin=nola</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="closeAdminModal()" id="admPreviewBtn" class="px-4 py-2 rounded-full bg-[#ecc5c9] text-[#223029] text-xs font-bold hover:bg-[#e3b5ba] transition shadow">معاينة صفحة العملاء</button>
+          <button type="button" onclick="toggleAdminLang()" id="admLangBtn" class="px-4 py-2 rounded-full border border-white/30 bg-white/10 text-white text-xs font-bold hover:bg-white/20 transition">English</button>
+          <button type="button" onclick="closeAdminModal()" aria-label="Close" class="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 font-bold flex items-center justify-center">×</button>
+        </div>
+      </div>
+
+      <!-- Login View -->
+      <div id="adminLoginView" class="flex-1 flex items-center justify-center p-6">
+        <div class="bg-white rounded-3xl p-8 w-full max-w-sm shadow-lg border border-slate-200 space-y-4 text-center">
+          <div class="w-14 h-14 mx-auto rounded-full bg-[#eef2ee] text-2xl flex items-center justify-center">🔒</div>
+          <h3 id="admLoginTitle" class="text-xl font-bold text-[#2d3e36]">دخول الإدارة</h3>
+          <p id="admLoginPrompt" class="text-xs text-slate-500">يرجى إدخال كلمة مرور الإدارة للوصول إلى لوحة التحكم.</p>
+          <input type="password" id="adminPassInput" onkeydown="if(event.key==='Enter') loginAdmin()" placeholder="••••••••" class="w-full px-4 py-3 rounded-2xl border border-slate-300 bg-slate-50 text-center text-sm focus:outline-none focus:ring-2 focus:ring-[#2d3e36]" />
+          <p id="adminPassError" class="text-xs font-bold text-red-600 hidden"></p>
+          <button type="button" onclick="loginAdmin()" id="admLoginBtn" class="w-full py-3 rounded-full bg-[#2d3e36] text-white font-bold shadow hover:bg-[#223029] transition">دخول للوحة التحكم</button>
+        </div>
+      </div>
+
+      <!-- Dashboard View -->
+      <div id="adminDashView" class="hidden flex-1 flex flex-col min-h-0">
+        <div class="bg-white border-b border-slate-200 px-5 py-3 flex items-center gap-2 overflow-x-auto hide-scrollbar shrink-0">
+          <button type="button" onclick="switchAdminTab('products')" id="tabBtn-products" class="px-4 py-2 rounded-full text-xs font-bold transition whitespace-nowrap">1. المنتجات</button>
+          <button type="button" onclick="switchAdminTab('categories')" id="tabBtn-categories" class="px-4 py-2 rounded-full text-xs font-bold transition whitespace-nowrap">2. التصنيفات</button>
+          <button type="button" onclick="switchAdminTab('events')" id="tabBtn-events" class="px-4 py-2 rounded-full text-xs font-bold transition whitespace-nowrap">3. المناسبات</button>
+          <button type="button" onclick="switchAdminTab('orders')" id="tabBtn-orders" class="px-4 py-2 rounded-full text-xs font-bold transition whitespace-nowrap flex items-center gap-1.5">
+            <span id="tabText-orders">4. الطلبات</span>
+            <span id="ordersBadge" class="hidden px-2 py-0.5 rounded-full bg-red-600 text-white text-[10px]">0</span>
+          </button>
+          <button type="button" onclick="switchAdminTab('settings')" id="tabBtn-settings" class="px-4 py-2 rounded-full text-xs font-bold transition whitespace-nowrap">5. الإعدادات والبنوك</button>
+          <button type="button" onclick="switchAdminTab('profile')" id="tabBtn-profile" class="px-4 py-2 rounded-full text-xs font-bold transition whitespace-nowrap">6. البروفايل والروابط</button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto p-5 space-y-5">
+          <!-- TAB 1: PRODUCTS -->
+          <div id="adminTab-products" class="space-y-4">
+            <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+              <button type="button" onclick="toggleAddProductForm()" id="btnToggleAddProd" class="px-5 py-2.5 rounded-full bg-[#2d3e36] text-white text-sm font-bold shadow hover:bg-[#223029] transition">+ إضافة منتج جديد</button>
+              <input type="text" id="adminProdSearch" oninput="renderAdminProducts()" placeholder="بحث في المنتجات..." class="flex-1 min-w-[200px] max-w-sm px-4 py-2 rounded-full border border-slate-300 bg-slate-50 text-sm" />
+              <div class="px-4 py-2 rounded-full bg-[#eef2ee] text-[#2d3e36] text-sm font-bold"><span id="lblTotalProds">إجمالي المنتجات:</span> <span id="adminProdCount">0</span></div>
+            </div>
+            <div id="addProductFormCard" class="hidden bg-white rounded-2xl p-5 border-2 border-[#7a917e] shadow-sm space-y-4">
+              <div class="flex items-center justify-between"><h4 id="newProdFormTitle" class="font-bold text-[#2d3e36] text-base">إضافة منتج جديد</h4><button type="button" onclick="toggleAddProductForm(false)" class="text-slate-400 hover:text-slate-700 font-bold text-lg">×</button></div>
+              <div class="grid md:grid-cols-2 gap-3">
+                <div><label id="npLblAr" class="block text-xs font-bold text-slate-600 mb-1">الاسم بالعربي</label><input type="text" id="npArName" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+                <div><label id="npLblEn" class="block text-xs font-bold text-slate-600 mb-1">الاسم بالإنجليزي</label><input type="text" id="npEnName" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+                <div><label id="npLblCat" class="block text-xs font-bold text-slate-600 mb-1">القسم</label><select id="npCategory" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white"></select></div>
+                <div><label id="npLblPrice" class="block text-xs font-bold text-slate-600 mb-1">السعر (SAR)</label><input type="number" id="npPrice" step="0.01" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+                <div><label id="npLblDescAr" class="block text-xs font-bold text-slate-600 mb-1">الوصف بالعربي</label><textarea id="npDescAr" rows="2" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"></textarea></div>
+                <div><label id="npLblDescEn" class="block text-xs font-bold text-slate-600 mb-1">الوصف بالإنجليزي</label><textarea id="npDescEn" rows="2" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"></textarea></div>
+              </div>
+              <div class="grid md:grid-cols-2 gap-3 items-center">
+                <div><label id="npLblImgUrl" class="block text-xs font-bold text-slate-600 mb-1">رابط الصورة الرئيسية (اختياري)</label><input type="text" id="npImgUrl" placeholder="https://..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+                <div><label id="npLblImgFile" class="block text-xs font-bold text-slate-600 mb-1">أو رفع الصورة الرئيسية من الجهاز</label><input type="file" id="npImgFile" accept="image/*" onchange="handleNewProdFile(event)" class="w-full text-xs" /></div>
+              </div>
+              <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <label id="npLblExtraImgs" class="text-xs font-bold text-slate-700">صور إضافية (اختياري - يمكنك اختيار ٢ أو ٣ صور أو أكثر)</label>
+                  <label class="px-3 py-1.5 rounded-full bg-[#2d3e36] text-white text-[11px] font-bold cursor-pointer">
+                    + إضافة صور إضافية
+                    <input type="file" id="npExtraImgFiles" accept="image/*" multiple class="hidden" onchange="handleNewProdExtraFiles(event)" />
+                  </label>
+                </div>
+                <div id="npExtraPreview" class="flex flex-wrap gap-2"></div>
+              </div>
+              <div class="flex gap-2">
+                <button type="button" onclick="addNewProduct()" id="npSaveBtn" class="px-6 py-2.5 rounded-full bg-[#2d3e36] text-white text-sm font-bold shadow">حفظ وإضافة المنتج</button>
+                <button type="button" onclick="toggleAddProductForm(false)" id="npCancelBtn" class="px-5 py-2.5 rounded-full border border-slate-300 text-sm font-bold">إلغاء</button>
+              </div>
+            </div>
+            <div id="adminProductsList" class="space-y-4"></div>
+          </div>
+
+          <!-- TAB 2: CATEGORIES -->
+          <div id="adminTab-categories" class="hidden space-y-4">
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
+              <h4 id="catTabHeading" class="font-bold text-[#2d3e36]">إضافة تصنيف جديد</h4>
+              <div class="grid md:grid-cols-3 gap-3">
+                <div><label id="lblNewCatAr" class="block text-xs font-bold text-slate-600 mb-1">اسم التصنيف بالعربي</label><input type="text" id="newCatAr" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+                <div><label id="lblNewCatEn" class="block text-xs font-bold text-slate-600 mb-1">اسم التصنيف بالإنجليزي</label><input type="text" id="newCatEn" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+                <div><label id="lblNewCatIcon" class="block text-xs font-bold text-slate-600 mb-1">أيقونة (Emoji)</label><input type="text" id="newCatIcon" value="🌸" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+              </div>
+              <button type="button" onclick="addCategory()" id="btnAddCategory" class="px-6 py-2.5 rounded-full bg-[#2d3e36] text-white text-sm font-bold">+ إضافة تصنيف</button>
+            </div>
+            <div id="adminCategoriesList" class="space-y-2"></div>
+          </div>
+
+          <!-- TAB 3: EVENTS -->
+          <div id="adminTab-events" class="hidden space-y-4">
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
+              <h4 id="evTabHeading" class="font-bold text-[#2d3e36]">إضافة باقة مناسبة جديدة</h4>
+              <div class="grid md:grid-cols-3 gap-3">
+                <div><label id="lblNewEvAr" class="block text-xs font-bold text-slate-600 mb-1">العنوان بالعربي</label><input type="text" id="newEvAr" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+                <div><label id="lblNewEvEn" class="block text-xs font-bold text-slate-600 mb-1">العنوان بالإنجليزي</label><input type="text" id="newEvEn" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+                <div><label id="lblNewEvPrice" class="block text-xs font-bold text-slate-600 mb-1">السعر / النطاق</label><input type="text" id="newEvPrice" placeholder="SAR 1,500" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+              </div>
+              <div class="grid md:grid-cols-2 gap-3">
+                <div><label id="lblNewEvDescAr" class="block text-xs font-bold text-slate-600 mb-1">الوصف بالعربي</label><textarea id="newEvDescAr" rows="2" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"></textarea></div>
+                <div><label id="lblNewEvDescEn" class="block text-xs font-bold text-slate-600 mb-1">الوصف بالإنجليزي</label><textarea id="newEvDescEn" rows="2" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"></textarea></div>
+              </div>
+              <button type="button" onclick="addEvent()" id="btnAddEvent" class="px-6 py-2.5 rounded-full bg-[#2d3e36] text-white text-sm font-bold">+ إضافة باقة مناسبة</button>
+            </div>
+            <div id="adminEventsList" class="space-y-3"></div>
+          </div>
+
+          <!-- TAB 4: ORDERS -->
+          <div id="adminTab-orders" class="hidden space-y-4">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <h4 id="ordTabHeading" class="font-bold text-[#2d3e36] text-lg">سجل الطلبات الواردة</h4>
+              <div class="flex gap-2">
+                <button type="button" onclick="markAllOrdersRead()" id="btnMarkRead" class="px-4 py-2 rounded-full bg-[#eef2ee] text-[#2d3e36] text-xs font-bold">تحديد الكل كمقروء</button>
+                <button type="button" onclick="clearOrders()" id="btnClearOrders" class="px-4 py-2 rounded-full bg-red-50 text-red-700 text-xs font-bold">مسح السجل</button>
+              </div>
+            </div>
+            <div id="adminOrdersList" class="space-y-3"></div>
+          </div>
+
+          <!-- TAB 5: SETTINGS & BANKS -->
+          <div id="adminTab-settings" class="hidden space-y-5">
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
+              <h4 id="setGenHeading" class="font-bold text-[#2d3e36]">الإعدادات العامة وموقع المتجر</h4>
+              <div class="grid md:grid-cols-2 gap-3">
+                <div><label id="lblSetAnnAr" class="block text-xs font-bold text-slate-600 mb-1">شريط التنويه العلوي (عربي)</label><input type="text" id="setAnnAr" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+                <div><label id="lblSetAnnEn" class="block text-xs font-bold text-slate-600 mb-1">شريط التنويه العلوي (إنجليزي)</label><input type="text" id="setAnnEn" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+                <div><label id="lblSetWa" class="block text-xs font-bold text-slate-600 mb-1">رقم الواتساب</label><input type="text" id="setWa" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+                <div><label id="lblSetRate" class="block text-xs font-bold text-slate-600 mb-1">سعر التوصيل (SAR/km)</label><input type="number" step="0.1" id="setRate" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+                <div><label id="lblSetLat" class="block text-xs font-bold text-slate-600 mb-1">خط العرض (Store Latitude)</label><input type="number" step="0.000001" id="setLat" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+                <div><label id="lblSetLng" class="block text-xs font-bold text-slate-600 mb-1">خط الطول (Store Longitude)</label><input type="number" step="0.000001" id="setLng" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+              </div>
+              <div class="grid md:grid-cols-2 gap-3 items-center">
+                <div><label id="lblSetLogo" class="block text-xs font-bold text-slate-600 mb-1">شعار المتجر (رابط)</label><input type="text" id="setLogoUrl" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+                <div><label id="lblSetLogoFile" class="block text-xs font-bold text-slate-600 mb-1">رفع صورة الشعار</label><input type="file" accept="image/*" onchange="handleLogoUpload(event)" class="w-full text-xs" /></div>
+              </div>
+              <div class="grid md:grid-cols-2 gap-3 items-center pt-2 border-t border-slate-100">
+                <div><label id="lblSetHeroCard" class="block text-xs font-bold text-slate-600 mb-1">صورة بطاقة المتجر الرئيسية (رابط)</label><input type="text" id="setHeroCardUrl" placeholder="https://..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+                <div><label id="lblSetHeroCardFile" class="block text-xs font-bold text-slate-600 mb-1">رفع صورة بطاقة المتجر الرئيسية</label><input type="file" id="setHeroCardFile" accept="image/*" onchange="handleHeroCardUpload(event)" class="w-full text-xs" /></div>
+              </div>
+              <div class="pt-3 border-t border-slate-200 space-y-2">
+                <label id="lblHeroColor" class="block text-xs font-bold text-slate-700">لون خلفية الواجهة العلوية</label>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button type="button" onclick="applyHeroPreset('#7a917e')" class="px-3 py-1.5 rounded-full text-xs font-bold text-white shadow" style="background:#7a917e;">Sage Green</button>
+                  <button type="button" onclick="applyHeroPreset('#2d3e36')" class="px-3 py-1.5 rounded-full text-xs font-bold text-white shadow" style="background:#2d3e36;">Deep Forest Green</button>
+                  <button type="button" onclick="applyHeroPreset('#e2b8be')" class="px-3 py-1.5 rounded-full text-xs font-bold text-[#223029] shadow" style="background:#e2b8be;">Warm Blush</button>
+                  <input type="color" id="setHeroColor" oninput="applyHeroPreset(this.value)" class="w-10 h-9 rounded-lg border border-slate-300 cursor-pointer" />
+                </div>
+              </div>
+              <div class="pt-3 border-t border-slate-200 grid md:grid-cols-2 gap-3">
+                <div><label id="lblNewPass" class="block text-xs font-bold text-slate-600 mb-1">تغيير كلمة مرور الإدارة</label><input type="password" id="setNewPass" placeholder="••••••••" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+                <div><label id="lblSetSheet" class="block text-xs font-bold text-slate-600 mb-1">رابط Google Sheets Webhook (Apps Script)</label><input type="text" id="setSheetUrl" placeholder="https://script.google.com/macros/s/..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="saveSettingsFromInputs()" id="btnSaveSettings" class="px-5 py-2.5 rounded-full bg-[#2d3e36] text-white text-sm font-bold shadow">حفظ الإعدادات</button>
+                <button type="button" onclick="copyAppsScript()" id="btnCopyScript" class="px-5 py-2.5 rounded-full bg-slate-100 border border-slate-300 text-slate-700 text-sm font-bold">نسخ كود Google Apps Script</button>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
+              <h4 id="bankTabHeading" class="font-bold text-[#2d3e36]">الحسابات البنكية وطرق الدفع</h4>
+              <div class="grid md:grid-cols-2 gap-3">
+                <div><label id="lblBankName" class="block text-xs font-bold text-slate-600 mb-1">اسم البنك / طريقة الدفع</label><input type="text" id="newBankName" placeholder="Al Rajhi Bank / STC Bank / Apple Pay" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+                <div><label id="lblBankHolder" class="block text-xs font-bold text-slate-600 mb-1">اسم المستفيد</label><input type="text" id="newBankHolder" placeholder="Nola Rose" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+                <div><label id="lblBankIban" class="block text-xs font-bold text-slate-600 mb-1">الآيبان / رقم الحساب / الجوال</label><input type="text" id="newBankIban" placeholder="SA00 0000 ..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+                <div><label id="lblBankNote" class="block text-xs font-bold text-slate-600 mb-1">ملاحظة</label><input type="text" id="newBankNote" placeholder="Transfer & send receipt" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+              </div>
+              <button type="button" onclick="addBankAccount()" id="btnAddBank" class="px-5 py-2.5 rounded-full bg-[#2d3e36] text-white text-sm font-bold">+ إضافة حساب بنكي</button>
+              <div id="adminBanksList" class="space-y-2 pt-2"></div>
+            </div>
+          </div>
+
+          <!-- TAB 6: PROFILE & SOCIAL LINKS -->
+          <div id="adminTab-profile" class="hidden space-y-5">
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
+              <div class="flex items-center justify-between gap-3 flex-wrap">
+                <div>
+                  <h4 id="profTabHeading" class="font-bold text-[#2d3e36] text-base">ملف المتجر وصورة البروفايل</h4>
+                  <p id="profTabSub" class="text-xs text-slate-500">إدارة صورة البروفايل، الاسم، الوصف، رقم الواتساب، أوقات العمل، والموقع.</p>
+                </div>
+                <img id="admProfPreviewImg" src="" alt="Profile Preview" class="w-16 h-16 rounded-full object-cover border-2 border-[#ecc5c9] shadow" />
+              </div>
+              <div class="grid md:grid-cols-2 gap-3 items-center">
+                <div><label id="lblProfImgUrl" class="block text-xs font-bold text-slate-600 mb-1">رابط صورة البروفايل / اللوجو</label><input type="text" id="profEditLogoUrl" placeholder="https://..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+                <div><label id="lblProfImgFile" class="block text-xs font-bold text-slate-600 mb-1">رفع صورة البروفايل من الجهاز</label><input type="file" id="profEditLogoFile" accept="image/*" onchange="handleProfileTabLogoUpload(event)" class="w-full text-xs" /></div>
+              </div>
+              <div class="grid md:grid-cols-2 gap-3">
+                <div><label id="lblProfNameAr" class="block text-xs font-bold text-slate-600 mb-1">اسم المتجر بالعربي</label><input type="text" id="profEditNameAr" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+                <div><label id="lblProfNameEn" class="block text-xs font-bold text-slate-600 mb-1">اسم المتجر بالإنجليزي</label><input type="text" id="profEditNameEn" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+                <div><label id="lblProfBioAr" class="block text-xs font-bold text-slate-600 mb-1">نبذة المتجر بالعربي</label><textarea id="profEditBioAr" rows="2" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"></textarea></div>
+                <div><label id="lblProfBioEn" class="block text-xs font-bold text-slate-600 mb-1">نبذة المتجر بالإنجليزي</label><textarea id="profEditBioEn" rows="2" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"></textarea></div>
+                <div><label id="lblProfWa" class="block text-xs font-bold text-slate-600 mb-1">رقم الواتساب / الجوال</label><input type="text" id="profEditWa" placeholder="966583355897" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+                <div><label id="lblProfLocAr" class="block text-xs font-bold text-slate-600 mb-1">الموقع بالعربي</label><input type="text" id="profEditLocAr" placeholder="إشبيلية، الرياض" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+                <div><label id="lblProfLocEn" class="block text-xs font-bold text-slate-600 mb-1">الموقع بالإنجليزي</label><input type="text" id="profEditLocEn" placeholder="Ishbiliyah, Riyadh" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+                <div><label id="lblProfHoursAr" class="block text-xs font-bold text-slate-600 mb-1">أوقات العمل بالعربي</label><input type="text" id="profEditHoursAr" placeholder="يومياً 10:00 ص – 11:30 م" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+                <div class="md:col-span-2"><label id="lblProfHoursEn" class="block text-xs font-bold text-slate-600 mb-1">أوقات العمل بالإنجليزي</label><input type="text" id="profEditHoursEn" placeholder="Daily 10:00 AM – 11:30 PM" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+              </div>
+              <button type="button" onclick="saveProfileFromTab()" id="btnSaveProfileTab" class="px-6 py-2.5 rounded-full bg-[#2d3e36] text-white text-sm font-bold shadow hover:bg-[#223029] transition">حفظ بيانات البروفايل</button>
+            </div>
+
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
+              <div>
+                <h4 id="socialTabHeading" class="font-bold text-[#2d3e36] text-base">روابط التواصل والمواقع الإضافية</h4>
+                <p id="socialTabSub" class="text-xs text-slate-500">أضف Instagram، TikTok، Snapchat، WhatsApp، أو أي رابط آخر.</p>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" onclick="quickFillSocialPreset('Instagram', 'https://instagram.com/')" class="px-3 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700">+ Instagram</button>
+                <button type="button" onclick="quickFillSocialPreset('TikTok', 'https://tiktok.com/@')" class="px-3 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700">+ TikTok</button>
+                <button type="button" onclick="quickFillSocialPreset('Snapchat', 'https://snapchat.com/add/')" class="px-3 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700">+ Snapchat</button>
+                <button type="button" onclick="quickFillSocialPreset('WhatsApp', 'https://wa.me/' + (settings.waNumber || '966583355897'))" class="px-3 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700">+ WhatsApp</button>
+              </div>
+              <div class="grid md:grid-cols-2 gap-3">
+                <div><label id="lblSocialLabel" class="block text-xs font-bold text-slate-600 mb-1">اسم المنصة / الرابط</label><input type="text" id="newSocialLabel" placeholder="Instagram / TikTok" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+                <div><label id="lblSocialUrl" class="block text-xs font-bold text-slate-600 mb-1">الرابط (URL)</label><input type="text" id="newSocialUrl" placeholder="https://..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+              </div>
+              <button type="button" onclick="addSocialLink()" id="btnAddSocialLink" class="px-5 py-2.5 rounded-full bg-[#2d3e36] text-white text-sm font-bold">+ إضافة رابط جديد</button>
+              <div id="adminSocialLinksList" class="space-y-2 pt-2"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sticky Bottom Admin Action Bar -->
+        <div class="bg-white border-t border-slate-300 px-5 py-3 flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="exportFullHtml()" id="btnExportHtml" class="px-5 py-2.5 rounded-full bg-[#2d3e36] text-white text-xs sm:text-sm font-bold shadow hover:bg-[#223029] transition">تصدير ملف الموقع (Export index.html)</button>
+            <button type="button" onclick="saveAndPreviewLocal()" id="btnSaveLocal" class="px-5 py-2.5 rounded-full bg-[#eef2ee] text-[#2d3e36] text-xs sm:text-sm font-bold hover:bg-[#dfe7df] transition">حفظ ومعاينة محلياً</button>
+          </div>
+          <button type="button" onclick="factoryResetStore()" id="btnFactoryReset" class="px-4 py-2 rounded-full border border-red-200 bg-red-50 text-red-700 text-xs font-bold hover:bg-red-100 transition">إعادة ضبط المصنع</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Message -->
+  <div id="toastMsg" class="toast-msg"></div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <script>
+    function makeSvgImg(bg, accent, label, icon) {
+      var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="500" height="500" viewBox="0 0 500 500">' +
+        '<rect width="500" height="500" fill="' + bg + '"/>' +
+        '<circle cx="250" cy="215" r="115" fill="' + accent + '" opacity="0.28"/>' +
+        '<text x="250" y="235" text-anchor="middle" font-size="86">' + (icon || '🌹') + '</text>' +
+        '<text x="250" y="380" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="24" font-weight="700" fill="#2d3e36">' + label + '</text>' +
+        '<text x="250" y="415" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="16" fill="#475569">Nola Rose • Riyadh</text>' +
+        '</svg>';
+      return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
+    }
+
+    var DEFAULT_LOGO_IMG = makeSvgImg('#7a917e', '#ecc5c9', 'Nola Rose', '🌸');
+    var DEFAULT_HERO_IMG = makeSvgImg('#e8efe6', '#7a917e', 'Ishbiliyah Boutique', '💐');
+    var STORAGE_PREFIX = 'nola_v20_';
+    var CART_KEY = 'nr_cart_v20';
+
+    var DEFAULT_CATEGORIES = [
+      { id: 'bouquets', ar: 'باقات الورد', en: 'Bouquets', icon: '🌹' },
+      { id: 'vases', ar: 'فازات ورد', en: 'Vases & Arrangements', icon: '🏺' },
+      { id: 'gifts', ar: 'هدايا وبراويز', en: 'Gift Packs & Frames', icon: '🎁' },
+      { id: 'events', ar: 'مناسبات وهدايا', en: 'Events & Occasions', icon: '✨' },
+      { id: 'balloons', ar: 'بالونات وحفلات', en: 'Balloons & Party', icon: '🎈' },
+      { id: 'toppers', ar: 'تغريسات كيك', en: 'Cake Toppers', icon: '🎂' }
+    ];
+
+    var DEFAULT_PRODUCTS = [
+      { id: 'p33', category: 'bouquets', price: 238, arName: 'باقة نولا ٣٣ — طفشة موف', enName: 'Series 33 Bouquet', arDesc: 'إصدار ٣٣ الخاص: تنسيق ورد طبيعي بألوان الموف واللافندر مع لمسة إهداء راقية.', enDesc: 'Series 33 signature: fresh mauve and lavender blooms styled for refined gifting in Riyadh.', img: makeSvgImg('#f3ebf5', '#b99ec4', 'Series 33 Bouquet', '💜'), gallery: [] },
+      { id: 'p1', category: 'bouquets', price: 195, arName: 'باقة جوري أحمر تغليف أبيض', enName: 'White Wrap Red Rose Bouquet', arDesc: 'باقة فاخرة من الجوري الأحمر الطبيعي بتغليف أبيض أنيق وشريط حريري.', enDesc: 'Luxury fresh red roses wrapped in crisp white paper with silk ribbon.', img: makeSvgImg('#f9ebea', '#e6b0aa', 'Red Roses', '🌹'), gallery: [] },
+      { id: 'p2', category: 'bouquets', price: 165, arName: 'باقة أقحوان برتقالي وأبيض', enName: 'Orange & White Chrysanthemum Bouquet', arDesc: 'تنسيق حيوي من الورد البرتقالي والأقحوان الأبيض مناسب لكل المناسبات.', enDesc: 'Vibrant orange roses and white chrysanthemums for bright occasions.', img: makeSvgImg('#fef5e7', '#f5cba7', 'Orange Bouquet', '🌼'), gallery: [] },
+      { id: 'p3', category: 'bouquets', price: 180, arName: 'باقة ورد وردي ناعمة', enName: 'Soft Pink Rose Bouquet', arDesc: 'ورد جوري وردي مع أغصان الجبسوفيلا بتغليف باستيل راقٍ.', enDesc: 'Soft pink roses paired with baby breath in pastel luxury wrap.', img: makeSvgImg('#fdf2f8', '#f5b7b1', 'Pink Roses', '🌷'), gallery: [] },
+      { id: 'p4', category: 'bouquets', price: 210, arName: 'باقة التوليب الملكي', enName: 'Royal Tulip Bouquet', arDesc: 'باقة أنيقة من التوليب الهولندي الطبيعي بألوان ربيعية متناسقة.', enDesc: 'Elegant bouquet of fresh Dutch tulips in harmonious spring tones.', img: makeSvgImg('#f4ecf7', '#d7bde2', 'Royal Tulips', '💐'), gallery: [] },
+      { id: 'p5', category: 'bouquets', price: 145, arName: 'باقة جوري أبيض كلاسيك', enName: 'Classic White Rose Bouquet', arDesc: 'باقة نقية من الورد الأبيض الطبيعي بتغليف كلاسيكي ناعم.', enDesc: 'Pure white fresh roses in a timeless classic bouquet wrap.', img: makeSvgImg('#f8fafc', '#cbd5e1', 'White Roses', '🤍'), gallery: [] },
+      { id: 'p6', category: 'bouquets', price: 240, arName: 'باقة ٥٠ وردة جوري أحمر', enName: '50 Red Roses Grand Bouquet', arDesc: 'باقة كبيرة فاخرة تضم ٥٠ وردة جوري أحمر للمناسبات الخاصة.', enDesc: 'Grand statement bouquet featuring 50 fresh red roses.', img: makeSvgImg('#fdedec', '#f1948a', '50 Red Roses', '❤️'), gallery: [] },
+      { id: 'p7', category: 'bouquets', price: 155, arName: 'باقة عباد الشمس المشرقة', enName: 'Sunny Sunflower Bouquet', arDesc: 'عباد الشمس المبهج مع لمسات خضراء وتغليف كرافت أنيق.', enDesc: 'Cheerful sunflowers accented with fresh greenery and kraft wrap.', img: makeSvgImg('#fef9e7', '#f9e79f', 'Sunflowers', '🌻'), gallery: [] },
+      { id: 'p8', category: 'bouquets', price: 175, arName: 'باقة ميكس نولا روز', enName: 'Nola Rose Signature Mix', arDesc: 'تشكيلة يومية طازجة يختارها منسقو نولا روز بعناية فائقة.', enDesc: 'Fresh daily signature flower mix curated by Nola Rose florists.', img: makeSvgImg('#eef2ee', '#a9dfbf', 'Signature Mix', '🌸'), gallery: [] },
+      { id: 'p9', category: 'vases', price: 260, arName: 'فازة زجاجية جوري وردي', enName: 'Glass Vase Pink Roses', arDesc: 'فازة زجاجية شفافة منسقة بورود الجوري الوردي الطازجة.', enDesc: 'Crystal-clear glass vase arranged with fresh pink roses.', img: makeSvgImg('#fdf2f8', '#f5b7b1', 'Pink Vase', '🏺'), gallery: [] },
+      { id: 'p10', category: 'vases', price: 295, arName: 'فازة سيراميك فاخرة أبيض', enName: 'Luxury White Ceramic Vase', arDesc: 'تنسيق هادئ داخل فازة سيراميك عصرية مناسبة للمنزل والمكتب.', enDesc: 'Serene floral arrangement inside a modern white ceramic vase.', img: makeSvgImg('#f8fafc', '#cbd5e1', 'Ceramic Vase', '🪴'), gallery: [] },
+      { id: 'p11', category: 'vases', price: 140, arName: 'ميني فازة مع قهوة مختصة', enName: 'Mini Vase & Specialty Coffee', arDesc: 'هدية لطيفة تجمع بين فازة ورد صغيرة وكوب قهوة مختصة.', enDesc: 'Thoughtful combo pairing a mini floral vase with specialty coffee.', img: makeSvgImg('#f5eee6', '#d4b895', 'Vase & Coffee', '☕'), gallery: [] },
+      { id: 'p14', category: 'gifts', price: 169.99, arName: 'برواز هدية مولودة', enName: 'Newborn Baby Girl Gift Frame', arDesc: 'برواز تهنئة بالمولودة مع تنسيق زهور وردية ناعمة وتخصيص الاسم.', enDesc: 'Personalized newborn baby girl frame styled with soft blush flowers.', img: makeSvgImg('#fdf2f8', '#f8c4d0', 'Baby Girl Frame', '👶'), gallery: [] },
+      { id: 'p15', category: 'gifts', price: 229.99, arName: 'برواز هدية منزل مبارك', enName: 'New Home Blessing Gift Frame', arDesc: 'هدية منزل أنيقة مع دعاء بالبركة وتنسيق ورد أبيض وذهبي.', enDesc: 'Elegant new home blessing frame decorated with white and gold florals.', img: makeSvgImg('#f4f6f4', '#a9b8a7', 'New Home Frame', '🏡'), gallery: [] },
+      { id: 'p16', category: 'gifts', price: 185, arName: 'بوكس ورد وشوكولاتة فاخرة', enName: 'Luxury Rose & Chocolate Box', arDesc: 'بوكس مخملي يجمع بين الجوري الطبيعي والشوكولاتة البلجيكية.', enDesc: 'Velvet gift box combining fresh roses with fine Belgian chocolates.', img: makeSvgImg('#f5ece9', '#c9a69d', 'Chocolate Box', '🍫'), gallery: [] },
+      { id: 'p19', category: 'events', price: 120, arName: 'تنسيق ضيافة وهدايا مناسبات', enName: 'Occasion Gift Styling', arDesc: 'تنسيق أنيق لطاولات الضيافة وتقديمات المناسبات الخاصة.', enDesc: 'Elegant styling for hospitality tables and special occasion gifting.', img: makeSvgImg('#f3f4f6', '#d1d5db', 'Event Styling', '✨'), gallery: [] },
+      { id: 'p22', category: 'balloons', price: 95, arName: 'ستاند بالون هيليوم للتخرج', enName: 'Graduation Balloon Stand', arDesc: 'ستاند بالونات هيليوم بتصميم أنيق لمناسبات التخرج.', enDesc: 'Elegant helium balloon stand crafted for graduation celebrations.', img: makeSvgImg('#fef9e7', '#f7dc6f', 'Graduation', '🎓'), gallery: [] },
+      { id: 'p24', category: 'toppers', price: 35, arName: 'تغريسة كيك أكريليك ذهبي', enName: 'Gold Acrylic Cake Topper', arDesc: 'تغريسة كيك أنيقة من الأكريليك الذهبي بتصميم مخصص.', enDesc: 'Custom gold acrylic cake topper for cakes and flower boxes.', img: makeSvgImg('#fef9e7', '#d4ac0d', 'Cake Topper', '🎂'), gallery: [] }
+    ];
+
+    var DEFAULT_EVENTS = [
+      { id: 'ev1', arTitle: 'باقة تنسيق حفلات الزواج', enTitle: 'Wedding Floral Package', price: 'SAR 2,500+', arDesc: 'تنسيق الكوشة، ممر العروس، وطاولات الضيوف بأفخم الورود الطبيعية.', enDesc: 'Full stage, aisle, and guest table florals crafted with luxury fresh blooms.' },
+      { id: 'ev2', arTitle: 'باقة أعياد الميلاد والخطوبة', enTitle: 'Birthday & Engagement Package', price: 'SAR 950+', arDesc: 'خلفيات ورود، بالونات هيليوم، وتنسيق طاولة الكيك بألوان مخصصة.', enDesc: 'Floral backdrops, helium balloons, and custom cake table styling.' },
+      { id: 'ev3', arTitle: 'باقة مناسبات الشركات', enTitle: 'Corporate Events Package', price: 'SAR 1,200+', arDesc: 'تنسيق الاجتماعات، الافتتاحات، وهدايا الموظفين والعملاء.', enDesc: 'Office arrangements, grand openings, and executive gifting solutions.' }
+    ];
+
+    var DEFAULT_SETTINGS = {
+      announcementAr: '🌸 تنويه: قد يتم استبدال بعض أنواع أو ألوان الزهور الموسمية بما يماثلها جمالاً وقيمة.',
+      announcementEn: '🌸 Note: Flower varieties or colors may be substituted with equal beauty and value.',
+      announcementDismissed: false,
+      waNumber: '966583355897',
+      deliveryRate: 1.5,
+      storeLat: 24.799607,
+      storeLng: 46.814547,
+      logoUrl: DEFAULT_LOGO_IMG,
+      heroImgUrl: DEFAULT_HERO_IMG,
+      heroCardImage: '',
+      heroBgColor: '#7a917e',
+      adminPass: 'nolarose2026',
+      sheetWebhookUrl: '',
+      profileNameAr: 'وردة نولا | Nola Rose',
+      profileNameEn: 'Nola Rose',
+      profileBioAr: 'بوتيك زهور طبيعية، هدايا مواليد ومنزل، وتنسيق مناسبات في الرياض (إشبيلية).',
+      profileBioEn: 'Boutique for fresh flowers, baby & home gifts, and event planning in Ishbiliyah, Riyadh.',
+      profileLocAr: 'إشبيلية، الرياض',
+      profileLocEn: 'Ishbiliyah, Riyadh',
+      profileHoursAr: 'يومياً 10:00 ص – 11:30 م',
+      profileHoursEn: 'Daily 10:00 AM – 11:30 PM',
+      bankAccounts: [
+        { id: 'b1', name: 'Al Rajhi Bank', holder: 'Nola Rose', iban: 'SA00 8000 0000 0000 0000 0000', note: 'Transfer and send receipt on WhatsApp' },
+        { id: 'b2', name: 'STC Bank', holder: 'Nola Rose', iban: '0583355897', note: 'Transfer via STC Pay / STC Bank' },
+        { id: 'b3', name: 'Apple Pay', holder: 'Nola Rose', iban: 'Available upon WhatsApp confirmation', note: 'We will send a payment link' }
+      ],
+      socialLinks: [
+        { id: 'sl-ig', label: 'Instagram', url: 'https://instagram.com' },
+        { id: 'sl-tt', label: 'TikTok', url: 'https://tiktok.com' },
+        { id: 'sl-sc', label: 'Snapchat', url: 'https://snapchat.com' },
+        { id: 'sl-wa', label: 'WhatsApp', url: 'https://wa.me/966583355897' }
+      ]
+    };
+
+    var currentLang = 'ar';
+    var adminLang = 'ar';
+    var selectedCategory = 'all';
+    var selectedTimeSlot = 'slot1';
+    var categories = [], products = [], events = [], settings = {}, cart = [], orders = [];
+    var activeAdminTab = 'products';
+    var pendingNewProdImg = '';
+    var pendingNewProdExtras = [];
+    var hasGiftCardPhoto = false;
+    var mapObj = null, storeMarker = null, destMarker = null, routeLine = null;
+    var selectedLat = 24.774, selectedLng = 46.765, selectedDistKm = 0;
+
+    var qvImages = [];
+    var qvActiveIdx = 0;
+
+    var NolaDB = {
+      db: null,
+      open: function() {
+        return new Promise(function(resolve) {
+          if (!window.indexedDB) { resolve(null); return; }
+          try {
+            var req = indexedDB.open('NolaRoseProdDB', 1);
+            req.onupgradeneeded = function(e) {
+              var db = e.target.result;
+              if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv');
+            };
+            req.onsuccess = function(e) { NolaDB.db = e.target.result; resolve(NolaDB.db); };
+            req.onerror = function() { resolve(null); };
+          } catch (e) { resolve(null); }
+        });
+      },
+      set: function(k, v) {
+        if (!NolaDB.db) return;
+        try { NolaDB.db.transaction('kv', 'readwrite').objectStore('kv').put(v, k); } catch (e) {}
+      },
+      get: function(k) {
+        return new Promise(function(resolve) {
+          if (!NolaDB.db) { resolve(null); return; }
+          try {
+            var req = NolaDB.db.transaction('kv', 'readonly').objectStore('kv').get(k);
+            req.onsuccess = function() { resolve(req.result !== undefined ? req.result : null); };
+            req.onerror = function() { resolve(null); };
+          } catch (e) { resolve(null); }
+        });
+      }
+    };
+
+    function safeLoadLS(key, fallback) {
+      try {
+        var raw = localStorage.getItem(key);
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (parsed !== null && parsed !== undefined) return parsed;
+        }
+      } catch (e) {}
+      return fallback;
+    }
+
+    function saveAllState() {
+      NolaDB.set(STORAGE_PREFIX + 'products', products);
+      NolaDB.set(STORAGE_PREFIX + 'categories', categories);
+      NolaDB.set(STORAGE_PREFIX + 'events', events);
+      NolaDB.set(STORAGE_PREFIX + 'settings', settings);
+      NolaDB.set(STORAGE_PREFIX + 'orders', orders);
+      try {
+        localStorage.setItem(CART_KEY, JSON.stringify(cart));
+        localStorage.setItem(STORAGE_PREFIX + 'categories', JSON.stringify(categories));
+        localStorage.setItem(STORAGE_PREFIX + 'events', JSON.stringify(events));
+        localStorage.setItem(STORAGE_PREFIX + 'settings', JSON.stringify(settings));
+        localStorage.setItem(STORAGE_PREFIX + 'orders', JSON.stringify(orders));
+        localStorage.setItem(STORAGE_PREFIX + 'lang', currentLang);
+        localStorage.setItem(STORAGE_PREFIX + 'admin_lang', adminLang);
+        localStorage.setItem(STORAGE_PREFIX + 'products', JSON.stringify(products));
+      } catch (e) {}
+    }
+
+    function showToast(msg) {
+      var el = document.getElementById('toastMsg');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(function() { el.classList.remove('show'); }, 2600);
+    }
+
+    function compressImage(file, maxDim, cb) {
+      var reader = new FileReader();
+      reader.onload = function(e) {
+        var img = new Image();
+        img.onload = function() {
+          var w = img.width, h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
+            else { w = Math.round(w * maxDim / h); h = maxDim; }
+          }
+          var canvas = document.createElement('canvas');
+          canvas.width = w; canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          cb(canvas.toDataURL('image/jpeg', 0.72));
+        };
+        img.onerror = function() { cb(e.target.result); };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function copyText(text) {
+      if (!text) return;
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        document.execCommand('copy'); document.body.removeChild(ta);
+        showToast(currentLang === 'ar' ? 'تم النسخ ✓' : 'Copied ✓');
+      } catch (e) { showToast(currentLang === 'ar' ? 'تعذر النسخ' : 'Copy failed'); }
+    }
+
+    function dismissAnnouncement() {
+      settings.announcementDismissed = true;
+      saveAllState();
+      applyAnnouncementBar();
+    }
+    function applyAnnouncementBar() {
+      var bar = document.getElementById('announcementBar');
+      var txt = document.getElementById('announcementText');
+      if (!bar || !txt) return;
+      txt.textContent = currentLang === 'ar'
+        ? (settings.announcementAr || DEFAULT_SETTINGS.announcementAr)
+        : (settings.announcementEn || DEFAULT_SETTINGS.announcementEn);
+      bar.classList.toggle('hidden', !!settings.announcementDismissed);
+    }
+
+    function setLang(newLang) {
+      currentLang = (newLang === 'en') ? 'en' : 'ar';
+      try { localStorage.setItem(STORAGE_PREFIX + 'lang', currentLang); } catch (e) {}
+      var isAr = (currentLang === 'ar');
+      document.documentElement.lang = currentLang;
+      document.documentElement.dir = isAr ? 'rtl' : 'ltr';
+
+      var setT = function(id, ar, en) { var el = document.getElementById(id); if (el) el.textContent = isAr ? ar : en; };
+      var setP = function(id, ar, en) { var el = document.getElementById(id); if (el) el.placeholder = isAr ? ar : en; };
+
+      applyAnnouncementBar();
+
+      setT('hdrBrand', 'وردة نولا | Nola Rose', 'Nola Rose');
+      setT('hdrTag', 'زهور | هدايا | مناسبات', 'FLOWERS | GIFTS | EVENTS');
+      setT('langToggleBtn', 'English', 'عربي');
+      setT('heroBadge', 'بوتيك زهور وهدايا وتنسيق مناسبات • الرياض', 'Flower & gift boutique and event planning • Riyadh');
+      setT('heroEyebrow', '— أكثر من مجرد ورد —', '— MORE THAN FLOWERS —');
+      setT('heroTitle', 'ننسّق لحظاتك السعيدة بأناقة زهرية راقية', 'We arrange your happy moments with refined floral elegance');
+      setT('heroSubtitle', 'في نولا روز نبتكر باقات ورد طبيعي، هدايا مواليد ومنزل، وتنسيقات مناسبات تصل إلى جميع أحياء الرياض بعناية وأناقة.', 'At Nola Rose, we craft fresh rose bouquets, baby & home gifts, and event arrangements across Riyadh with care and elegance.');
+      setT('heroCtaPrimary', 'تصفح الباقات والأسعار', 'Browse packages and prices');
+      setT('heroCtaWaText', 'طلب خاص عبر واتساب', 'Special request via WhatsApp');
+      setT('feat1Title', 'بطاقة إهداء', 'Gift card');
+      setT('feat1Desc', 'طباعة مجانية حسب الطلب', 'Free printing on demand');
+      setT('feat2Title', 'توصيل الرياض', 'Riyadh Delivery');
+      setT('feat2Desc', 'توصيل مبرد وسريع', 'Cooled and fast delivery');
+      setT('feat3Title', 'ورد يومي', 'Daily rose');
+      setT('feat3Desc', 'قطف طازج يومياً', 'Freshly picked daily');
+      setT('heroCardCaptionTitle', 'بوتيك إشبيلية', 'Ishbiliyah Boutique');
+      setT('heroCardCaptionSub', 'وردة نولا • الرياض', 'Nola Rose • Riyadh');
+
+      setT('catEyebrow', 'تشكيلة نولا روز', 'NOLA ROSE COLLECTION');
+      setT('catTitle', 'مجموعة وردة نولا المختارة', 'Curated Nola Rose Collection');
+      setT('catSubtitle', 'اختر ما يناسب ذوقك من باقات الورد، الفازات، هدايا المواليد والمنزل، وتنسيقات المناسبات واطلب مباشرة عبر واتساب.', 'Choose from fresh bouquets, vases, baby & home gifts, and event styling—order directly via WhatsApp.');
+      setP('catalogSearch', 'ابحث عن باقة أو هدية...', 'Search for a bouquet or gift...');
+      setT('evBadge', 'تقسيط ميسّر عبر تمارا Tamara', 'Flexible payments with Tamara');
+      setT('evTitle', 'قسم الأعراس والمناسبات الفاخرة', 'Luxury Weddings & Events');
+      setT('evSubtitle', 'باقات متكاملة لتنسيق حفلات الزواج، أعياد الميلاد، ومناسبات الشركات في الرياض.', 'Complete floral packages for weddings, birthdays, and corporate events in Riyadh.');
+      setT('ftrBrand', 'وردة نولا | Nola Rose', 'Nola Rose');
+      setT('ftrAddress', 'قلعة الفسطاط، إشبيلية، الرياض — المملكة العربية السعودية', 'Qalaat Al Foustat, Ishbiliyah, Riyadh — Saudi Arabia');
+      setT('ftrProfileBtn', 'معلومات المتجر', 'Store Info');
+      setT('qvZoomHint', '🔍 اضغط للتكبير', '🔍 Tap to zoom');
+
+      setT('profTitle', settings.profileNameAr || 'وردة نولا | Nola Rose', settings.profileNameEn || 'Nola Rose');
+      setT('profBio', settings.profileBioAr || DEFAULT_SETTINGS.profileBioAr, settings.profileBioEn || DEFAULT_SETTINGS.profileBioEn);
+      setT('profLblLoc', 'الموقع:', 'Location:');
+      setT('profLocText', settings.profileLocAr || 'إشبيلية، الرياض', settings.profileLocEn || 'Ishbiliyah, Riyadh');
+      setT('profLblWa', 'واتساب:', 'WhatsApp:');
+      setT('profLblHours', 'أوقات العمل:', 'Hours:');
+      setT('profHoursText', settings.profileHoursAr || 'يومياً 10:00 ص – 11:30 م', settings.profileHoursEn || 'Daily 10:00 AM – 11:30 PM');
+      setT('profWaBtn', 'تواصل عبر واتساب', 'Chat on WhatsApp');
+
+      setT('cartModalTitle', 'سلة المشتريات وإتمام الطلب', 'Shopping Cart & Checkout');
+      setT('lblGiftCard', 'عبارة البطاقة (اختياري)', 'Gift Card Message (Optional)');
+      setP('giftCardMsg', 'اكتب رسالتك على البطاقة المجانية...', 'Write your message for the free gift card...');
+      setT('lblGiftCardPhoto', 'صورة بطاقة الإهداء (اختياري)', 'Gift Card Photo (Optional)');
+      setT('lblChooseGiftPhoto', '📷 اختيار صورة', '📷 Choose Photo');
+      setT('btnRemoveGiftPhoto', 'إزالة الصورة', 'Remove');
+      setT('giftCardPhotoNote', 'ملاحظة: بعد فتح واتساب لإرسال الطلب، يرجى إرفاق هذه الصورة أيضاً داخل المحادثة.', 'Note: After WhatsApp opens with your order, please attach this photo in the chat as well.');
+      setT('lblSenderPhone', 'رقم المرسل (05xxxx)', 'Sender Phone (05xxxx)');
+      setT('lblCustPhone', 'رقم المستلم (05xxxx)', 'Recipient Phone (05xxxx)');
+      setT('lblCustName', 'اسم المستلم', 'Recipient Name');
+      setP('custName', 'الاسم الكامل', 'Full name');
+      setT('lblDeliveryDate', 'تاريخ التوصيل', 'Delivery Date');
+      setT('lblTimeSlot', 'اختر موعد التوصيل', 'Select Delivery Time Slot');
+      setT('slotBtn1', 'من 2 مساءً إلى 6 مساءً', '2 PM – 6 PM');
+      setT('slotBtn2', 'من 6 مساءً إلى 10 مساءً', '6 PM – 10 PM');
+      updateFridaySlotNote();
+
+      setT('mapHeading', 'تحديد موقع التوصيل في الرياض', 'Select Delivery Location in Riyadh');
+      setP('mapSearchInput', 'ابحث عن حي في الرياض...', 'Search a Riyadh district...');
+      setT('mapSearchBtn', 'بحث', 'Search');
+      setT('pinHamra', 'الحمراء', 'Al Hamra');
+      setT('pinMalqa', 'الملقا', 'Al Malqa');
+      setT('pinYasmin', 'الياسمين', 'Al Yasmin');
+      setT('pinNarjis', 'النرجس', 'Al Narjis');
+      setT('pinMunsiyah', 'المونسية', 'Al Munsiyah');
+      setT('btnMyLoc', 'موقعي الحالي', 'My Location');
+      setT('mapHint', 'اسحب الدبوس أو اضغط على الخريطة لتحديد موقع المستلم بدقة', 'Drag the pin or tap the map to pinpoint the delivery location');
+      setT('lblPayMethod', 'طريقة الدفع', 'Payment Method');
+      setT('sumLblSchedule', 'الموعد', 'Schedule');
+      setT('sumLblLoc', 'الموقع المحدد', 'Selected Location');
+      setT('sumLblDist', 'المسافة', 'Distance');
+      setT('sumLblDelFee', 'رسوم التوصيل', 'Delivery Fee');
+      setT('sumLblSub', 'المجموع الفرعي', 'Subtotal');
+      setT('sumLblTotal', 'الإجمالي', 'Total');
+      setT('checkoutBtn', 'إتمام الطلب عبر واتساب 💬', 'Complete Order via WhatsApp 💬');
+
+      setT('supTitle', 'دعم نولا روز المباشر', 'Nola Rose Live Support');
+      setT('supStatusText', 'متاح الآن • رد فوري', 'Online • Instant Reply');
+      setT('supFaqHeading', 'أسئلة سريعة (رد فوري):', 'Quick Questions (Instant Reply):');
+      setP('supportCustomInput', 'اكتب رسالتك هنا...', 'Type your message...');
+      setT('supSendBtn', 'إرسال', 'Send');
+      setT('supLauncherText', 'الدعم المباشر', 'Live Support');
+      renderSupportFaqButtons();
+
+      document.documentElement.style.setProperty('--hero-bg', settings.heroBgColor || '#7a917e');
+      var logo = settings.logoUrl || DEFAULT_LOGO_IMG;
+      document.getElementById('headerLogo').src = logo;
+      document.getElementById('profileLogoImg').src = logo;
+      document.getElementById('heroStoreImg').src = settings.heroCardImage || settings.heroImgUrl || DEFAULT_HERO_IMG;
+      document.getElementById('profWaText').textContent = settings.waNumber || '';
+      document.getElementById('mapRateBadge').textContent = (settings.deliveryRate || 1.5) + ' SAR/km';
+
+      renderFooterSocialLinks();
+      renderCircularCategories();
+      renderCategories();
+      renderProducts();
+      renderEvents();
+      updateCartBadge();
+      updateOrdersBadge();
+      applyAdminLanguage();
+      if (document.getElementById('cartModal').classList.contains('open')) {
+        populatePaymentDropdown();
+        renderCartItems();
+      }
+      if (document.getElementById('adminModal').classList.contains('open')) renderAdminCurrentTab();
+    }
+
+    function toggleLang() { setLang(currentLang === 'ar' ? 'en' : 'ar'); }
+
+    function toggleAdminLang() {
+      adminLang = (adminLang === 'ar') ? 'en' : 'ar';
+      try { localStorage.setItem(STORAGE_PREFIX + 'admin_lang', adminLang); } catch (e) {}
+      applyAdminLanguage();
+      renderAdminCurrentTab();
+    }
+
+    function applyAdminLanguage() {
+      var isAr = (adminLang === 'ar');
+      var setT = function(id, ar, en) { var el = document.getElementById(id); if (el) el.textContent = isAr ? ar : en; };
+      var setP = function(id, ar, en) { var el = document.getElementById(id); if (el) el.placeholder = isAr ? ar : en; };
+      var adm = document.getElementById('adminModal');
+      if (adm) adm.dir = isAr ? 'rtl' : 'ltr';
+
+      setT('admTitle', 'لوحة تحكم نولا روز', 'Nola Rose Admin Panel');
+      setT('admSubtitle', 'مخفية تماماً عن العملاء — يتم الوصول إليها عبر #admin أو ?admin=nola', 'Hidden from customers — accessed via #admin or ?admin=nola');
+      setT('admPreviewBtn', 'معاينة صفحة العملاء', 'Customer Preview');
+      setT('admLangBtn', 'English', 'عربي');
+
+      setT('admLoginTitle', 'دخول الإدارة', 'Admin Login');
+      setT('admLoginPrompt', 'يرجى إدخال كلمة مرور الإدارة للوصول إلى لوحة التحكم.', 'Enter the admin password to access the dashboard.');
+      setT('admLoginBtn', 'دخول للوحة التحكم', 'Login to Dashboard');
+
+      setT('tabBtn-products', '1. المنتجات', '1. Products');
+      setT('tabBtn-categories', '2. التصنيفات', '2. Categories');
+      setT('tabBtn-events', '3. المناسبات', '3. Events');
+      setT('tabText-orders', '4. الطلبات', '4. Orders');
+      setT('tabBtn-settings', '5. الإعدادات والبنوك', '5. Settings & Banks');
+      setT('tabBtn-profile', '6. البروفايل والروابط', '6. Profile & Links');
+
+      setT('btnToggleAddProd', '+ إضافة منتج جديد', '+ Add New Product');
+      setP('adminProdSearch', 'بحث في المنتجات...', 'Search products...');
+      setT('lblTotalProds', 'إجمالي المنتجات:', 'Total products:');
+      setT('newProdFormTitle', 'إضافة منتج جديد', 'Add New Product');
+      setT('npLblAr', 'الاسم بالعربي', 'Arabic Name');
+      setT('npLblEn', 'الاسم بالإنجليزي', 'English Name');
+      setT('npLblCat', 'القسم', 'Category');
+      setT('npLblPrice', 'السعر (SAR)', 'Price (SAR)');
+      setT('npLblDescAr', 'الوصف بالعربي', 'Arabic Description');
+      setT('npLblDescEn', 'الوصف بالإنجليزي', 'English Description');
+      setT('npLblImgUrl', 'رابط الصورة الرئيسية (اختياري)', 'Main Image URL (optional)');
+      setT('npLblImgFile', 'أو رفع الصورة الرئيسية من الجهاز', 'Or Upload Main Image');
+      setT('npLblExtraImgs', 'صور إضافية (اختياري - يمكنك اختيار ٢ أو ٣ صور أو أكثر)', 'Extra Gallery Images (optional - select 2 or 3+)');
+      setT('npSaveBtn', 'حفظ وإضافة المنتج', 'Save & Add Product');
+      setT('npCancelBtn', 'إلغاء', 'Cancel');
+
+      setT('catTabHeading', 'إضافة تصنيف جديد', 'Add New Category');
+      setT('lblNewCatAr', 'اسم التصنيف بالعربي', 'Category Name (Arabic)');
+      setT('lblNewCatEn', 'اسم التصنيف بالإنجليزي', 'Category Name (English)');
+      setT('lblNewCatIcon', 'أيقونة (Emoji)', 'Icon (Emoji)');
+      setT('btnAddCategory', '+ إضافة تصنيف', '+ Add Category');
+
+      setT('evTabHeading', 'إضافة باقة مناسبة جديدة', 'Add Event Package');
+      setT('lblNewEvAr', 'العنوان بالعربي', 'Title (Arabic)');
+      setT('lblNewEvEn', 'العنوان بالإنجليزي', 'Title (English)');
+      setT('lblNewEvPrice', 'السعر / النطاق', 'Price Range');
+      setT('lblNewEvDescAr', 'الوصف بالعربي', 'Description (Arabic)');
+      setT('lblNewEvDescEn', 'الوصف بالإنجليزي', 'Description (English)');
+      setT('btnAddEvent', '+ إضافة باقة مناسبة', '+ Add Event Package');
+
+      setT('ordTabHeading', 'سجل الطلبات الواردة', 'Incoming Orders');
+      setT('btnMarkRead', 'تحديد الكل كمقروء', 'Mark All Read');
+      setT('btnClearOrders', 'مسح السجل', 'Clear History');
+
+      setT('setGenHeading', 'الإعدادات العامة وموقع المتجر', 'General Settings & Store Location');
+      setT('lblSetAnnAr', 'شريط التنويه العلوي (عربي)', 'Top Announcement Bar (Arabic)');
+      setT('lblSetAnnEn', 'شريط التنويه العلوي (إنجليزي)', 'Top Announcement Bar (English)');
+      setT('lblSetWa', 'رقم الواتساب', 'WhatsApp Number');
+      setT('lblSetRate', 'سعر التوصيل (SAR/km)', 'Delivery Rate (SAR/km)');
+      setT('lblSetLat', 'خط العرض (Store Latitude)', 'Store Latitude');
+      setT('lblSetLng', 'خط الطول (Store Longitude)', 'Store Longitude');
+      setT('lblSetLogo', 'شعار المتجر (رابط)', 'Store Logo (URL)');
+      setT('lblSetLogoFile', 'رفع صورة الشعار', 'Upload Logo Image');
+      setT('lblSetHeroCard', 'صورة بطاقة المتجر الرئيسية (رابط)', 'Hero Card Image (URL)');
+      setT('lblSetHeroCardFile', 'رفع صورة بطاقة المتجر الرئيسية', 'Upload Hero Card Image');
+      setT('lblHeroColor', 'لون خلفية الواجهة العلوية', 'Top Hero Background Color');
+      setT('lblNewPass', 'تغيير كلمة مرور الإدارة', 'Change Admin Password');
+      setT('lblSetSheet', 'رابط Google Sheets Webhook (Apps Script)', 'Google Sheets Webhook URL (Apps Script)');
+      setT('btnSaveSettings', 'حفظ الإعدادات', 'Save Settings');
+      setT('btnCopyScript', 'نسخ كود Google Apps Script', 'Copy Apps Script Code');
+
+      setT('bankTabHeading', 'الحسابات البنكية وطرق الدفع', 'Bank Accounts & Payment Methods');
+      setT('lblBankName', 'اسم البنك / طريقة الدفع', 'Bank / Payment Name');
+      setT('lblBankHolder', 'اسم المستفيد', 'Account Holder');
+      setT('lblBankIban', 'الآيبان / رقم الحساب / الجوال', 'IBAN / Account / Phone');
+      setT('lblBankNote', 'ملاحظة', 'Note');
+      setT('btnAddBank', '+ إضافة حساب بنكي', '+ Add Bank Account');
+
+      setT('profTabHeading', 'ملف المتجر وصورة البروفايل', 'Store Profile & Avatar');
+      setT('profTabSub', 'إدارة صورة البروفايل، الاسم، الوصف، رقم الواتساب، أوقات العمل، والموقع.', 'Manage avatar, name, bio, WhatsApp, hours, and location.');
+      setT('lblProfImgUrl', 'رابط صورة البروفايل / اللوجو', 'Profile / Logo URL');
+      setT('lblProfImgFile', 'رفع صورة البروفايل من الجهاز', 'Upload Profile Image');
+      setT('lblProfNameAr', 'اسم المتجر بالعربي', 'Store Name (Arabic)');
+      setT('lblProfNameEn', 'اسم المتجر بالإنجليزي', 'Store Name (English)');
+      setT('lblProfBioAr', 'نبذة المتجر بالعربي', 'Store Bio (Arabic)');
+      setT('lblProfBioEn', 'نبذة المتجر بالإنجليزي', 'Store Bio (English)');
+      setT('lblProfWa', 'رقم الواتساب / الجوال', 'WhatsApp / Phone');
+      setT('lblProfLocAr', 'الموقع بالعربي', 'Location (Arabic)');
+      setT('lblProfLocEn', 'الموقع بالإنجليزي', 'Location (English)');
+      setT('lblProfHoursAr', 'أوقات العمل بالعربي', 'Hours (Arabic)');
+      setT('lblProfHoursEn', 'أوقات العمل بالإنجليزي', 'Hours (English)');
+      setT('btnSaveProfileTab', 'حفظ بيانات البروفايل', 'Save Profile');
+
+      setT('socialTabHeading', 'روابط التواصل والمواقع الإضافية', 'Social & Custom Links');
+      setT('socialTabSub', 'أضف Instagram، TikTok، Snapchat، WhatsApp، أو أي رابط آخر.', 'Add Instagram, TikTok, Snapchat, WhatsApp, or any custom link.');
+      setT('lblSocialLabel', 'اسم المنصة / الرابط', 'Link Label');
+      setT('lblSocialUrl', 'الرابط (URL)', 'URL');
+      setT('btnAddSocialLink', '+ إضافة رابط جديد', '+ Add Link');
+
+      setT('btnExportHtml', 'تصدير ملف الموقع (Export index.html)', 'Export index.html');
+      setT('btnSaveLocal', 'حفظ ومعاينة محلياً', 'Save & Preview Locally');
+      setT('btnFactoryReset', 'إعادة ضبط المصنع', 'Factory Reset');
+      updateAdminTabStyles();
+    }
+
+    function renderFooterSocialLinks() {
+      var box = document.getElementById('footerSocialLinks');
+      var profBox = document.getElementById('profileSocialLinks');
+      var html = '', profHtml = '';
+      var links = settings.socialLinks || [];
+      for (var i = 0; i < links.length; i++) {
+        var safeUrl = String(links[i].url || '#').replace(/"/g, '&quot;');
+        var safeLabel = String(links[i].label || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        html += '<a href="' + safeUrl + '" target="_blank" rel="noopener" class="px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold">' + safeLabel + '</a>';
+        profHtml += '<a href="' + safeUrl + '" target="_blank" rel="noopener" class="px-3.5 py-1.5 rounded-full bg-[#faf8f5] hover:bg-[#eef2ee] border border-[#e5e0d8] text-xs font-bold text-[#2d3e36] transition">' + safeLabel + ' ↗</a>';
+      }
+      if (box) box.innerHTML = html;
+      if (profBox) profBox.innerHTML = profHtml;
+    }
+
+    function renderCircularCategories() {
+      var strip = document.getElementById('circularCategoryStrip');
+      if (!strip) return;
+      var isAr = (currentLang === 'ar');
+      var html = '<button type="button" onclick="selectCategory(\'all\')" class="flex flex-col items-center gap-1.5 shrink-0 group">' +
+        '<div class="w-16 h-16 rounded-full flex items-center justify-center text-2xl border-2 transition shadow-sm ' +
+        (selectedCategory === 'all' ? 'bg-[#2d3e36] text-white border-[#2d3e36]' : 'bg-white text-[#2d3e36] border-[#e5e0d8] group-hover:border-[#7a917e]') + '">💐</div>' +
+        '<span class="text-[11px] font-bold text-[#2d3e36]">' + (isAr ? 'الكل' : 'All') + '</span></button>';
+      for (var i = 0; i < categories.length; i++) {
+        var c = categories[i];
+        var active = (selectedCategory === c.id);
+        html += '<button type="button" onclick="selectCategory(\'' + c.id + '\')" class="flex flex-col items-center gap-1.5 shrink-0 group">' +
+          '<div class="w-16 h-16 rounded-full flex items-center justify-center text-2xl border-2 transition shadow-sm ' +
+          (active ? 'bg-[#2d3e36] text-white border-[#2d3e36]' : 'bg-white text-[#2d3e36] border-[#e5e0d8] group-hover:border-[#7a917e]') + '">' + (c.icon || '🌸') + '</div>' +
+          '<span class="text-[11px] font-bold text-[#2d3e36] max-w-[76px] truncate">' + (isAr ? c.ar : c.en) + '</span></button>';
+      }
+      strip.innerHTML = html;
+    }
+
+    function renderCategories() {
+      var tabBox = document.getElementById('categoryTabs');
+      if (!tabBox) return;
+      var isAr = (currentLang === 'ar');
+      var html = '<button type="button" onclick="selectCategory(\'all\')" class="px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap transition ' +
+        (selectedCategory === 'all' ? 'bg-[#2d3e36] text-white shadow' : 'bg-[#f4f1ea] text-[#2d3e36] hover:bg-[#eae5db]') + '">' + (isAr ? 'الكل' : 'All') + '</button>';
+      for (var i = 0; i < categories.length; i++) {
+        var c = categories[i];
+        var active = (selectedCategory === c.id);
+        html += '<button type="button" onclick="selectCategory(\'' + c.id + '\')" class="px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap transition ' +
+          (active ? 'bg-[#2d3e36] text-white shadow' : 'bg-[#f4f1ea] text-[#2d3e36] hover:bg-[#eae5db]') + '">' + (isAr ? c.ar : c.en) + '</button>';
+      }
+      tabBox.innerHTML = html;
+    }
+
+    function selectCategory(catId) {
+      selectedCategory = catId;
+      renderCircularCategories();
+      renderCategories();
+      renderProducts();
+    }
+
+    function renderProducts() {
+      var grid = document.getElementById('productsGrid');
+      if (!grid) return;
+      var isAr = (currentLang === 'ar');
+      var q = (document.getElementById('catalogSearch').value || '').trim().toLowerCase();
+      var list = products.filter(function(p) {
+        var catMatch = (selectedCategory === 'all' || p.category === selectedCategory);
+        var searchMatch = !q ||
+          String(p.arName || '').toLowerCase().indexOf(q) !== -1 ||
+          String(p.enName || '').toLowerCase().indexOf(q) !== -1 ||
+          String(p.arDesc || '').toLowerCase().indexOf(q) !== -1 ||
+          String(p.enDesc || '').toLowerCase().indexOf(q) !== -1;
+        return catMatch && searchMatch;
+      });
+      if (list.length === 0) {
+        grid.innerHTML = '<div class="col-span-full bg-white rounded-3xl p-10 text-center text-[#64748b] border border-[#e5e0d8]">' + (isAr ? 'لا توجد منتجات مطابقة لبحثك.' : 'No matching products found.') + '</div>';
+        return;
+      }
+      var html = '';
+      for (var i = 0; i < list.length; i++) {
+        var p = list[i];
+        var title = isAr ? (p.arName || p.enName) : (p.enName || p.arName);
+        var desc = isAr ? (p.arDesc || p.enDesc) : (p.enDesc || p.arDesc);
+        var priceText = (parseFloat(p.price) > 0) ? (parseFloat(p.price).toFixed(2) + ' SAR') : (isAr ? 'حسب الطلب' : 'Upon request');
+        var extraCount = Array.isArray(p.gallery) ? p.gallery.length : 0;
+        var multiBadge = extraCount > 0 ? '<span class="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-black/60 text-white text-[10px] font-bold">📷 ' + (extraCount + 1) + '</span>' : '';
+        html += '<div class="bg-white rounded-3xl overflow-hidden border border-[#e5e0d8] shadow-sm hover:shadow-md transition flex flex-col">' +
+          '<div class="relative cursor-pointer bg-[#faf8f5] aspect-square overflow-hidden" onclick="openQuickView(\'' + p.id + '\')">' +
+          '<img src="' + (p.img || DEFAULT_LOGO_IMG) + '" alt="' + String(title).replace(/"/g, '&quot;') + '" class="w-full h-full object-contain p-2 bg-[#faf8f5] hover:scale-105 transition duration-300" />' +
+          multiBadge + '</div>' +
+          '<div class="p-4 flex-1 flex flex-col justify-between gap-3">' +
+          '<div class="cursor-pointer space-y-1" onclick="openQuickView(\'' + p.id + '\')">' +
+          '<h3 class="font-bold text-[#2d3e36] text-base leading-snug">' + title + '</h3>' +
+          '<p class="text-xs text-[#64748b] line-clamp-2">' + desc + '</p></div>' +
+          '<div class="flex items-center justify-between gap-2 pt-2 border-t border-[#f1ede6]">' +
+          '<span class="font-extrabold text-sm text-[#2d3e36]">' + priceText + '</span>' +
+          '<button type="button" onclick="addToCart(\'' + p.id + '\')" class="px-3.5 py-1.5 rounded-full bg-[#2d3e36] text-white text-xs font-bold hover:bg-[#223029] transition">' +
+          (isAr ? '+ أضف للسلة' : '+ Add to Cart') + '</button></div></div></div>';
+      }
+      grid.innerHTML = html;
+    }
+
+    function renderEvents() {
+      var grid = document.getElementById('eventsGrid');
+      if (!grid) return;
+      var isAr = (currentLang === 'ar');
+      var html = '';
+      for (var i = 0; i < events.length; i++) {
+        var ev = events[i];
+        html += '<div class="bg-white/10 backdrop-blur-sm border border-white/15 rounded-3xl p-6 flex flex-col justify-between gap-4">' +
+          '<div class="space-y-2">' +
+          '<span class="inline-block px-3 py-1 rounded-full bg-[#ecc5c9] text-[#223029] text-xs font-bold">' + (ev.price || '') + '</span>' +
+          '<h3 class="text-xl font-bold text-white">' + (isAr ? (ev.arTitle || ev.enTitle) : (ev.enTitle || ev.arTitle)) + '</h3>' +
+          '<p class="text-sm text-white/80 leading-relaxed">' + (isAr ? (ev.arDesc || ev.enDesc) : (ev.enDesc || ev.arDesc)) + '</p></div>' +
+          '<button type="button" onclick="bookEventViaWhatsApp(\'' + ev.id + '\')" class="w-full py-2.5 rounded-full bg-white text-[#223029] font-bold text-sm hover:bg-[#ecc5c9] transition">' +
+          (isAr ? 'احجز عبر واتساب' : 'Book via WhatsApp') + '</button></div>';
+      }
+      grid.innerHTML = html;
+    }
+
+    function openQuickView(pid) {
+      var p = products.find(function(x) { return x.id === pid; });
+      if (!p) return;
+      var isAr = (currentLang === 'ar');
+      var catObj = categories.find(function(c) { return c.id === p.category; });
+      qvImages = [p.img || DEFAULT_LOGO_IMG];
+      if (Array.isArray(p.gallery)) {
+        for (var i = 0; i < p.gallery.length; i++) {
+          if (p.gallery[i]) qvImages.push(p.gallery[i]);
+        }
+      }
+      qvActiveIdx = 0;
+      document.getElementById('qvImg').src = qvImages[0];
+      renderQvThumbs();
+      document.getElementById('qvCat').textContent = catObj ? (isAr ? catObj.ar : catObj.en) : p.category;
+      document.getElementById('qvTitle').textContent = isAr ? (p.arName || p.enName) : (p.enName || p.arName);
+      document.getElementById('qvPrice').textContent = (parseFloat(p.price) > 0) ? (parseFloat(p.price).toFixed(2) + ' SAR') : (isAr ? 'حسب الطلب' : 'Upon request');
+      document.getElementById('qvDesc').textContent = isAr ? (p.arDesc || p.enDesc) : (p.enDesc || p.arDesc);
+      var btn = document.getElementById('qvAddBtn');
+      btn.textContent = isAr ? 'أضف للسلة' : 'Add to Cart';
+      btn.onclick = function() { addToCart(p.id); closeQuickView(); };
+      document.getElementById('quickViewModal').classList.add('open');
+    }
+    function renderQvThumbs() {
+      var box = document.getElementById('qvThumbs');
+      if (!box) return;
+      if (qvImages.length <= 1) { box.innerHTML = ''; return; }
+      var html = '';
+      for (var i = 0; i < qvImages.length; i++) {
+        html += '<button type="button" onclick="selectQvImage(' + i + ')" class="qv-thumb w-14 h-14 rounded-xl overflow-hidden border-2 border-[#e5e0d8] bg-white shrink-0 ' + (i === qvActiveIdx ? 'active' : '') + '">' +
+          '<img src="' + qvImages[i] + '" class="w-full h-full object-contain" /></button>';
+      }
+      box.innerHTML = html;
+    }
+    function selectQvImage(idx) {
+      if (idx < 0 || idx >= qvImages.length) return;
+      qvActiveIdx = idx;
+      document.getElementById('qvImg').src = qvImages[idx];
+      renderQvThumbs();
+    }
+    function closeQuickView() { document.getElementById('quickViewModal').classList.remove('open'); }
+
+    function openLightboxFromQV() {
+      if (!qvImages.length) return;
+      document.getElementById('lightboxImg').src = qvImages[qvActiveIdx];
+      document.getElementById('lbCounter').textContent = (qvActiveIdx + 1) + ' / ' + qvImages.length;
+      document.getElementById('lbPrevBtn').classList.toggle('hidden', qvImages.length <= 1);
+      document.getElementById('lbNextBtn').classList.toggle('hidden', qvImages.length <= 1);
+      document.getElementById('lightboxModal').classList.add('open');
+    }
+    function stepLightbox(delta) {
+      if (qvImages.length <= 1) return;
+      qvActiveIdx = (qvActiveIdx + delta + qvImages.length) % qvImages.length;
+      document.getElementById('lightboxImg').src = qvImages[qvActiveIdx];
+      document.getElementById('lbCounter').textContent = (qvActiveIdx + 1) + ' / ' + qvImages.length;
+      document.getElementById('qvImg').src = qvImages[qvActiveIdx];
+      renderQvThumbs();
+    }
+    function closeLightbox() { document.getElementById('lightboxModal').classList.remove('open'); }
+
+    function openProfileModal() { setLang(currentLang); document.getElementById('profileModal').classList.add('open'); }
+    function closeProfileModal() { document.getElementById('profileModal').classList.remove('open'); }
+
+    function openDirectWhatsApp(ev) {
+      if (ev && ev.preventDefault) ev.preventDefault();
+      var num = (settings.waNumber || '966583355897').replace(/[^0-9]/g, '');
+      var msg = currentLang === 'ar'
+        ? 'مرحباً نولا روز، أرغب بالاستفسار عن طلب / تنسيق خاص في الرياض.'
+        : 'Hello Nola Rose, I would like to inquire about an order / custom arrangement in Riyadh.';
+      window.open('https://wa.me/' + num + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+    }
+
+    function bookEventViaWhatsApp(evId) {
+      var ev = events.find(function(x) { return x.id === evId; });
+      var num = (settings.waNumber || '966583355897').replace(/[^0-9]/g, '');
+      var title = ev ? (currentLang === 'ar' ? ev.arTitle : ev.enTitle) : '';
+      var msg = currentLang === 'ar'
+        ? 'مرحباً نولا روز، أرغب بحجز باقة مناسبة: ' + title
+        : 'Hello Nola Rose, I would like to book event package: ' + title;
+      window.open('https://wa.me/' + num + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+    }
+
+    function ensureDefaultDeliveryDate() {
+      var inp = document.getElementById('deliveryDate');
+      if (!inp) return;
+      if (!inp.value) {
+        var now = new Date();
+        inp.value = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+      }
+      updateFridaySlotNote();
+    }
+    function selectTimeSlot(slotKey) {
+      selectedTimeSlot = (slotKey === 'slot2') ? 'slot2' : 'slot1';
+      document.getElementById('slotBtn1').classList.toggle('active', selectedTimeSlot === 'slot1');
+      document.getElementById('slotBtn2').classList.toggle('active', selectedTimeSlot === 'slot2');
+      updateCartTotals();
+    }
+    function getSelectedTimeSlotLabel() {
+      if (currentLang === 'ar') return selectedTimeSlot === 'slot2' ? 'من 6 مساءً إلى 10 مساءً' : 'من 2 مساءً إلى 6 مساءً';
+      return selectedTimeSlot === 'slot2' ? '6 PM – 10 PM' : '2 PM – 6 PM';
+    }
+    function updateFridaySlotNote() {
+      var inp = document.getElementById('deliveryDate');
+      var note = document.getElementById('fridaySlotNote');
+      if (!note) return;
+      var isAr = (currentLang === 'ar');
+      var isFriday = false;
+      if (inp && inp.value) {
+        var parts = inp.value.split('-');
+        if (parts.length === 3) {
+          var d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+          isFriday = (d.getDay() === 5);
+        }
+      }
+      note.textContent = isFriday
+        ? (isAr ? 'يوم الجمعة: يبدأ التوصيل من 2 مساءً.' : 'Friday: deliveries start from 2:00 PM.')
+        : (isAr ? 'ما عدا يوم الجمعة يبدأ التوصيل من 2 مساءً' : 'Except Friday, deliveries start from 2:00 PM');
+      updateCartTotals();
+    }
+
+    function addToCart(pid) {
+      var existing = cart.find(function(item) { return item.id === pid; });
+      if (existing) existing.qty += 1;
+      else cart.push({ id: pid, qty: 1 });
+      saveAllState();
+      updateCartBadge();
+      showToast(currentLang === 'ar' ? 'تمت الإضافة إلى السلة ✓' : 'Added to cart ✓');
+    }
+    function changeCartQty(pid, delta) {
+      var idx = cart.findIndex(function(item) { return item.id === pid; });
+      if (idx === -1) return;
+      cart[idx].qty += delta;
+      if (cart[idx].qty <= 0) cart.splice(idx, 1);
+      saveAllState();
+      updateCartBadge();
+      renderCartItems();
+    }
+    function updateCartBadge() {
+      var total = 0;
+      for (var i = 0; i < cart.length; i++) total += (cart[i].qty || 1);
+      var el = document.getElementById('cartCount');
+      if (el) el.textContent = total;
+    }
+    function openCartModal() {
+      ensureDefaultDeliveryDate();
+      document.getElementById('cartModal').classList.add('open');
+      populatePaymentDropdown();
+      renderCartItems();
+      setTimeout(initDeliveryMap, 120);
+    }
+    function closeCartModal() { document.getElementById('cartModal').classList.remove('open'); }
+
+    function populatePaymentDropdown() {
+      var sel = document.getElementById('paymentMethodSelect');
+      if (!sel) return;
+      var isAr = (currentLang === 'ar');
+      var banks = settings.bankAccounts || [];
+      var html = '<option value="whatsapp_confirm">' + (isAr ? 'واتساب / تأكيد بعد الطلب' : 'WhatsApp / Confirm After Order') + '</option>';
+      for (var i = 0; i < banks.length; i++) {
+        html += '<option value="' + banks[i].id + '">' + banks[i].name + '</option>';
+      }
+      sel.innerHTML = html;
+      renderSelectedBankDetails();
+    }
+    function renderSelectedBankDetails() {
+      var sel = document.getElementById('paymentMethodSelect');
+      var box = document.getElementById('bankDetailsBox');
+      if (!sel || !box) return;
+      var isAr = (currentLang === 'ar');
+      if (sel.value === 'whatsapp_confirm') {
+        box.classList.remove('hidden');
+        box.innerHTML = '<div class="flex items-start gap-2.5 text-[#2d3e36]">' +
+          '<span class="text-lg leading-none">💬</span>' +
+          '<div class="space-y-1">' +
+          '<div class="font-bold text-sm">' + (isAr ? 'تأكيد الطلب والدفع عبر واتساب' : 'Confirm Order & Payment via WhatsApp') + '</div>' +
+          '<p class="text-xs text-[#475569] leading-relaxed">' + (isAr
+            ? 'سيتم إرسال تفاصيل طلبك مباشرة إلى واتساب المتجر، وسنقوم بتأكيد الطلب وترتيب طريقة الدفع المناسبة معك فوراً.'
+            : 'Your order details will be sent directly to our WhatsApp, where we will confirm your order and arrange payment with you immediately.') + '</p>' +
+          '</div></div>';
+        return;
+      }
+      var bank = (settings.bankAccounts || []).find(function(b) { return b.id === sel.value; });
+      if (!bank) { box.classList.add('hidden'); return; }
+      box.classList.remove('hidden');
+      box.innerHTML = '<div class="flex items-center justify-between gap-2">' +
+        '<div><strong>' + bank.name + '</strong> — ' + bank.holder + '</div>' +
+        '<button type="button" onclick="copyText(\'' + String(bank.iban || '').replace(/'/g, "\\'") + '\')" class="px-3 py-1 rounded-full bg-[#2d3e36] text-white text-xs font-bold">' +
+        (isAr ? 'نسخ الآيبان' : 'Copy IBAN') + '</button></div>' +
+        '<div class="font-mono text-xs text-slate-700">' + (bank.iban || '') + '</div>' +
+        (bank.note ? '<div class="text-xs text-slate-500">' + bank.note + '</div>' : '');
+    }
+
+    function handleGiftCardPhotoChange(event) {
+      var file = event.target.files && event.target.files[0];
+      if (!file) return;
+      compressImage(file, 500, function(dataUrl) {
+        hasGiftCardPhoto = true;
+        var prev = document.getElementById('giftCardPhotoPreview');
+        var rem = document.getElementById('btnRemoveGiftPhoto');
+        if (prev) { prev.src = dataUrl; prev.classList.remove('hidden'); }
+        if (rem) rem.classList.remove('hidden');
+        showToast(currentLang === 'ar' ? 'تم إرفاق صورة البطاقة ✓' : 'Gift card photo attached ✓');
+      });
+    }
+    function removeGiftCardPhoto() {
+      hasGiftCardPhoto = false;
+      var inp = document.getElementById('giftCardPhotoInput');
+      var prev = document.getElementById('giftCardPhotoPreview');
+      var rem = document.getElementById('btnRemoveGiftPhoto');
+      if (inp) inp.value = '';
+      if (prev) { prev.src = ''; prev.classList.add('hidden'); }
+      if (rem) rem.classList.add('hidden');
+    }
+
+    var supportInitialized = false;
+    var SUPPORT_FAQS = [
+      { key: 'delivery_time', arQ: 'أوقات التوصيل', enQ: 'Delivery Time', arA: 'نوفر فترتين للتوصيل يومياً في الرياض: من 2 مساءً إلى 6 مساءً، ومن 6 مساءً إلى 10 مساءً. (يوم الجمعة يبدأ التوصيل من 2 مساءً).', enA: 'We offer two daily delivery slots in Riyadh: 2 PM – 6 PM and 6 PM – 10 PM. (On Fridays, deliveries start from 2:00 PM).' },
+      { key: 'delivery_fee', arQ: 'رسوم التوصيل', enQ: 'Riyadh Delivery Fee', arA: 'يتم حساب رسوم التوصيل تلقائياً من موقعنا في إشبيلية بسعر 1.5 ريال لكل كم عبر الخريطة في سلة المشتريات.', enA: 'Delivery fee is calculated automatically from our Ishbiliyah boutique at 1.5 SAR/km using the map in checkout.' },
+      { key: 'gift_card', arQ: 'بطاقة الإهداء والصورة', enQ: 'Gift Card & Photo', arA: 'بطاقة الإهداء مجانية مع كل طلب! يمكنك كتابة رسالتك وإرفاق صورة اختيارية من صفحة إتمام الطلب ثم إرسالها في واتساب.', enA: 'A printed gift card is free with every order! Write your message, preview an optional photo in checkout, and attach it in WhatsApp.' },
+      { key: 'location', arQ: 'موقع المتجر', enQ: 'Shop Location', arA: 'موقعنا: قلعة الفسطاط، حي إشبيلية، الرياض (24.799607, 46.814547). أوقات العمل يومياً 10:00 ص – 11:30 م.', enA: 'Located at Qalaat Al Foustat, Ishbiliyah, Riyadh (24.799607, 46.814547). Open daily 10:00 AM – 11:30 PM.' },
+      { key: 'payment', arQ: 'طرق الدفع', enQ: 'Payment Options', arA: 'نقبل التحويل البنكي (الراجحي، STC Bank، Apple Pay) أو اختر "واتساب / تأكيد بعد الطلب" لترتيب الدفع مباشرة معنا.', enA: 'We accept bank transfer (Al Rajhi, STC Bank, Apple Pay), or choose "WhatsApp / Confirm After Order" to arrange payment directly.' }
+    ];
+
+    function toggleSupportChat() {
+      var popup = document.getElementById('supportPopup');
+      if (!popup) return;
+      var willOpen = popup.classList.contains('hidden');
+      popup.classList.toggle('hidden', !willOpen);
+      if (willOpen && !supportInitialized) {
+        supportInitialized = true;
+        appendSupportMsg(
+          currentLang === 'ar'
+            ? 'أهلاً بك في نولا روز 🌸 كيف يمكننا مساعدتك اليوم؟ اختر سؤالاً سريعاً أو اكتب رسالتك لإرسالها مباشرة عبر واتساب.'
+            : 'Welcome to Nola Rose 🌸 How can we help today? Pick a quick FAQ below or type a message to send via WhatsApp.',
+          'bot'
+        );
+      }
+    }
+    function appendSupportMsg(text, sender) {
+      var box = document.getElementById('supportMessages');
+      if (!box) return;
+      var bubble = document.createElement('div');
+      bubble.className = sender === 'user'
+        ? 'bg-[#2d3e36] text-white px-3.5 py-2 rounded-2xl rounded-br-sm max-w-[85%] ms-auto leading-relaxed'
+        : 'bg-white text-[#223029] border border-[#e5e0d8] px-3.5 py-2 rounded-2xl rounded-bl-sm max-w-[90%] me-auto leading-relaxed shadow-sm';
+      bubble.textContent = text;
+      box.appendChild(bubble);
+      box.scrollTop = box.scrollHeight;
+    }
+    function renderSupportFaqButtons() {
+      var box = document.getElementById('supportFaqButtons');
+      if (!box) return;
+      var isAr = (currentLang === 'ar');
+      var html = '';
+      for (var i = 0; i < SUPPORT_FAQS.length; i++) {
+        var f = SUPPORT_FAQS[i];
+        html += '<button type="button" onclick="handleSupportFaq(\'' + f.key + '\')" class="px-2.5 py-1 rounded-full bg-[#eef2ee] hover:bg-[#dfe7df] text-[#2d3e36] text-[11px] font-bold transition">' +
+          (isAr ? f.arQ : f.enQ) + '</button>';
+      }
+      box.innerHTML = html;
+    }
+    function handleSupportFaq(key) {
+      var faq = SUPPORT_FAQS.find(function(x) { return x.key === key; });
+      if (!faq) return;
+      var isAr = (currentLang === 'ar');
+      appendSupportMsg(isAr ? faq.arQ : faq.enQ, 'user');
+      setTimeout(function() { appendSupportMsg(isAr ? faq.arA : faq.enA, 'bot'); }, 220);
+    }
+    function sendSupportToWhatsApp() {
+      var inp = document.getElementById('supportCustomInput');
+      var msg = (inp ? inp.value : '').trim();
+      var num = (settings.waNumber || '966583355897').replace(/[^0-9]/g, '');
+      var finalMsg = msg || (currentLang === 'ar'
+        ? 'مرحباً نولا روز، أحتاج إلى مساعدة بخصوص طلب.'
+        : 'Hello Nola Rose, I need assistance with an order.');
+      if (msg) { appendSupportMsg(msg, 'user'); if (inp) inp.value = ''; }
+      window.open('https://wa.me/' + num + '?text=' + encodeURIComponent(finalMsg), '_blank', 'noopener');
+    }
+
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      var R = 6371;
+      var dLat = (lat2 - lat1) * Math.PI / 180;
+      var dLon = (lon2 - lon1) * Math.PI / 180;
+      var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+        Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+    function initDeliveryMap() {
+      var sLat = parseFloat(settings.storeLat) || 24.799607;
+      var sLng = parseFloat(settings.storeLng) || 46.814547;
+      if (!window.L) return;
+      if (!mapObj) {
+        mapObj = L.map('deliveryMap').setView([sLat, sLng], 12);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap' }).addTo(mapObj);
+        mapObj.on('click', function(e) { setDeliveryPin(e.latlng.lat, e.latlng.lng); });
+      }
+      mapObj.invalidateSize();
+      if (storeMarker) mapObj.removeLayer(storeMarker);
+      storeMarker = L.circleMarker([sLat, sLng], { radius: 8, color: '#2d3e36', fillColor: '#2d3e36', fillOpacity: 0.9 }).addTo(mapObj);
+      setDeliveryPin(selectedLat, selectedLng);
+    }
+    function setDeliveryPin(lat, lng) {
+      selectedLat = lat; selectedLng = lng;
+      var sLat = parseFloat(settings.storeLat) || 24.799607;
+      var sLng = parseFloat(settings.storeLng) || 46.814547;
+      selectedDistKm = haversineKm(sLat, sLng, lat, lng);
+      if (mapObj) {
+        if (destMarker) mapObj.removeLayer(destMarker);
+        destMarker = L.marker([lat, lng], { draggable: true }).addTo(mapObj);
+        destMarker.on('dragend', function(ev) { var p = ev.target.getLatLng(); setDeliveryPin(p.lat, p.lng); });
+        if (routeLine) mapObj.removeLayer(routeLine);
+        routeLine = L.polyline([[sLat, sLng], [lat, lng]], { color: '#2d3e36', dashArray: '6,6', weight: 2.5 }).addTo(mapObj);
+      }
+      updateCartTotals();
+    }
+    function selectPresetPin(lat, lng) { setDeliveryPin(lat, lng); if (mapObj) mapObj.setView([lat, lng], 13); }
+    function locateUser() {
+      if (!navigator.geolocation) { showToast('Geolocation unsupported'); return; }
+      navigator.geolocation.getCurrentPosition(function(pos) {
+        selectPresetPin(pos.coords.latitude, pos.coords.longitude);
+      }, function() { showToast(currentLang === 'ar' ? 'تعذر تحديد الموقع الحالي' : 'Unable to get current location'); });
+    }
+    function searchDistrict() {
+      var q = (document.getElementById('mapSearchInput').value || '').trim();
+      if (!q) return;
+      fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(q + ', Riyadh'))
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+          if (data && data[0]) selectPresetPin(parseFloat(data[0].lat), parseFloat(data[0].lon));
+          else showToast(currentLang === 'ar' ? 'لم يتم العثور على الحي' : 'District not found');
+        }).catch(function() {});
+    }
+    function getSubtotal() {
+      var sub = 0;
+      for (var i = 0; i < cart.length; i++) {
+        var p = products.find(function(x) { return x.id === cart[i].id; });
+        if (p) sub += (parseFloat(p.price) || 0) * (cart[i].qty || 1);
+      }
+      return sub;
+    }
+    function updateCartTotals() {
+      var rate = parseFloat(settings.deliveryRate) || 1.5;
+      var delFee = +(selectedDistKm * rate).toFixed(2);
+      var sub = getSubtotal();
+      var total = +(sub + delFee).toFixed(2);
+      var dVal = (document.getElementById('deliveryDate') && document.getElementById('deliveryDate').value) || '';
+      var schedEl = document.getElementById('sumSchedule');
+      if (schedEl) schedEl.textContent = (dVal ? dVal + ' • ' : '') + getSelectedTimeSlotLabel();
+      document.getElementById('sumLoc').textContent = selectedLat.toFixed(4) + ', ' + selectedLng.toFixed(4);
+      document.getElementById('sumDist').textContent = selectedDistKm.toFixed(1) + ' km';
+      document.getElementById('sumDelFee').textContent = delFee.toFixed(2) + ' SAR';
+      document.getElementById('sumSub').textContent = sub.toFixed(2) + ' SAR';
+      document.getElementById('sumTotal').textContent = total.toFixed(2) + ' SAR';
+    }
+    function renderCartItems() {
+      var box = document.getElementById('cartItemsContainer');
+      if (!box) return;
+      var isAr = (currentLang === 'ar');
+      if (cart.length === 0) {
+        box.innerHTML = '<div class="text-center py-6 text-[#64748b] text-sm bg-[#faf8f5] rounded-2xl border border-[#e5e0d8]">' +
+          (isAr ? 'سلة المشتريات فارغة.' : 'Your shopping cart is empty.') + '</div>';
+        updateCartTotals(); return;
+      }
+      var html = '';
+      for (var i = 0; i < cart.length; i++) {
+        var cItem = cart[i];
+        var p = products.find(function(x) { return x.id === cItem.id; });
+        if (!p) continue;
+        html += '<div class="flex items-center justify-between gap-3 bg-[#faf8f5] p-3 rounded-2xl border border-[#e5e0d8]">' +
+          '<div class="flex items-center gap-3">' +
+          '<img src="' + (p.img || DEFAULT_LOGO_IMG) + '" class="w-12 h-12 rounded-xl object-contain bg-white border border-[#e5e0d8]" />' +
+          '<div><div class="font-bold text-sm text-[#2d3e36]">' + (isAr ? (p.arName || p.enName) : (p.enName || p.arName)) + '</div>' +
+          '<div class="text-xs text-[#64748b]">' + (parseFloat(p.price) || 0).toFixed(2) + ' SAR</div></div></div>' +
+          '<div class="flex items-center gap-2">' +
+          '<button type="button" onclick="changeCartQty(\'' + p.id + '\', -1)" class="w-7 h-7 rounded-full bg-white border border-[#e5e0d8] font-bold">-</button>' +
+          '<span class="text-sm font-bold px-1">' + cItem.qty + '</span>' +
+          '<button type="button" onclick="changeCartQty(\'' + p.id + '\', 1)" class="w-7 h-7 rounded-full bg-white border border-[#e5e0d8] font-bold">+</button></div></div>';
+      }
+      box.innerHTML = html;
+      updateCartTotals();
+    }
+
+    function completeOrderViaWhatsApp() {
+      var isAr = (currentLang === 'ar');
+      var senderPhone = (document.getElementById('senderPhone').value || '').trim();
+      var name = (document.getElementById('custName').value || '').trim();
+      var phone = (document.getElementById('custPhone').value || '').trim();
+      var deliveryDate = (document.getElementById('deliveryDate').value || '').trim();
+      var timeSlotLabel = getSelectedTimeSlotLabel();
+      if (!name || !phone) { showToast(isAr ? 'يرجى إدخال اسم المستلم ورقم الجوال' : 'Please enter recipient name and phone'); return; }
+      if (cart.length === 0) { showToast(isAr ? 'السلة فارغة' : 'Cart is empty'); return; }
+
+      var rate = parseFloat(settings.deliveryRate) || 1.5;
+      var delFee = +(selectedDistKm * rate).toFixed(2);
+      var sub = getSubtotal();
+      var total = +(sub + delFee).toFixed(2);
+      var cardMsg = (document.getElementById('giftCardMsg').value || '').trim();
+      var selBankId = document.getElementById('paymentMethodSelect').value;
+      var bankObj = (settings.bankAccounts || []).find(function(b) { return b.id === selBankId; });
+      var payLabel = (selBankId === 'whatsapp_confirm')
+        ? (isAr ? 'واتساب / تأكيد بعد الطلب' : 'WhatsApp / Confirm After Order')
+        : (bankObj ? (bankObj.name + ' (' + bankObj.iban + ')') : selBankId);
+      var mapsUrl = 'https://www.google.com/maps?q=' + selectedLat.toFixed(6) + ',' + selectedLng.toFixed(6);
+      var itemsSummary = cart.map(function(c) {
+        var p = products.find(function(x) { return x.id === c.id; });
+        return (p ? (isAr ? p.arName : p.enName) : c.id) + ' x' + c.qty;
+      }).join(', ');
+
+      var orderPayload = {
+        id: 'ord-' + Date.now(), date: new Date().toLocaleString(),
+        senderPhone: senderPhone, name: name, phone: phone,
+        deliveryDate: deliveryDate, timeSlot: timeSlotLabel,
+        items: itemsSummary, distanceKm: selectedDistKm.toFixed(1),
+        deliveryFee: delFee.toFixed(2) + ' SAR', subtotal: sub.toFixed(2) + ' SAR',
+        payment: payLabel, total: total.toFixed(2) + ' SAR',
+        mapsUrl: mapsUrl, cardMsg: cardMsg,
+        giftCardPhoto: hasGiftCardPhoto ? 'Yes (Customer will send photo on WhatsApp)' : '', read: false
+      };
+
+      orders.unshift(orderPayload);
+      cart = [];
+      saveAllState();
+      updateCartBadge();
+      updateOrdersBadge();
+      renderCartItems();
+
+      var sheetUrl = (settings.sheetWebhookUrl || '').trim();
+      if (sheetUrl) {
+        fetch(sheetUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          body: JSON.stringify(orderPayload)
+        }).catch(function() {});
+      }
+
+      var waNum = (settings.waNumber || '966583355897').replace(/[^0-9]/g, '');
+      var text = (isAr ? 'طلب جديد — وردة نولا\n' : 'New Order — Nola Rose\n') +
+        (senderPhone ? ((isAr ? 'رقم المرسل: ' : 'Sender Phone: ') + senderPhone + '\n') : '') +
+        (isAr ? 'اسم المستلم: ' : 'Recipient: ') + name + '\n' +
+        (isAr ? 'رقم المستلم: ' : 'Recipient Phone: ') + phone + '\n' +
+        (deliveryDate ? ((isAr ? 'تاريخ التوصيل: ' : 'Delivery Date: ') + deliveryDate + '\n') : '') +
+        (isAr ? 'موعد التوصيل: ' : 'Time Slot: ') + timeSlotLabel + '\n' +
+        (isAr ? 'المنتجات: ' : 'Items: ') + itemsSummary + '\n' +
+        (cardMsg ? ((isAr ? 'البطاقة: ' : 'Gift Card: ') + cardMsg + '\n') : '') +
+        (hasGiftCardPhoto ? ('Gift Card Photo: Yes (Customer will send photo on WhatsApp)\n') : '') +
+        (isAr ? 'الدفع: ' : 'Payment: ') + payLabel + '\n' +
+        (isAr ? 'الإجمالي: ' : 'Total: ') + total.toFixed(2) + ' SAR\n' +
+        (isAr ? 'الموقع: ' : 'Location: ') + mapsUrl;
+
+      removeGiftCardPhoto();
+      closeCartModal();
+      window.open('https://wa.me/' + waNum + '?text=' + encodeURIComponent(text), '_blank', 'noopener');
+    }
+
+    // Hidden Admin Modal
+    function openAdminModal() {
+      applyAdminLanguage();
+      document.getElementById('adminModal').classList.add('open');
+      if (sessionStorage.getItem(STORAGE_PREFIX + 'authed') === '1') showAdminDashboard();
+      else {
+        document.getElementById('adminLoginView').classList.remove('hidden');
+        document.getElementById('adminDashView').classList.add('hidden');
+      }
+    }
+    function closeAdminModal() {
+      document.getElementById('adminModal').classList.remove('open');
+      var errEl = document.getElementById('adminPassError');
+      if (errEl) errEl.classList.add('hidden');
+      var passEl = document.getElementById('adminPassInput');
+      if (passEl) passEl.value = '';
+      if (location.hash === '#admin' || location.search.indexOf('admin=nola') !== -1) {
+        try { history.replaceState(null, '', location.pathname); } catch (e) {}
+      }
+    }
+    function loginAdmin() {
+      var entered = (document.getElementById('adminPassInput').value || '').trim();
+      var expected = settings.adminPass || 'nolarose2026';
+      var errEl = document.getElementById('adminPassError');
+      if (entered === expected) {
+        errEl.classList.add('hidden');
+        sessionStorage.setItem(STORAGE_PREFIX + 'authed', '1');
+        document.getElementById('adminPassInput').value = '';
+        showAdminDashboard();
+      } else {
+        errEl.textContent = adminLang === 'ar' ? 'كلمة المرور غير صحيحة' : 'Invalid password';
+        errEl.classList.remove('hidden');
+      }
+    }
+    function showAdminDashboard() {
+      document.getElementById('adminLoginView').classList.add('hidden');
+      document.getElementById('adminDashView').classList.remove('hidden');
+      switchAdminTab(activeAdminTab);
+    }
+    function updateAdminTabStyles() {
+      var tabs = ['products', 'categories', 'events', 'orders', 'settings', 'profile'];
+      for (var i = 0; i < tabs.length; i++) {
+        var btn = document.getElementById('tabBtn-' + tabs[i]);
+        if (!btn) continue;
+        btn.className = (tabs[i] === activeAdminTab)
+          ? 'px-4 py-2 rounded-full text-xs font-bold transition whitespace-nowrap flex items-center gap-1.5 bg-[#2d3e36] text-white shadow'
+          : 'px-4 py-2 rounded-full text-xs font-bold transition whitespace-nowrap flex items-center gap-1.5 bg-slate-100 text-slate-700 hover:bg-slate-200';
+      }
+    }
+    function switchAdminTab(tab) {
+      activeAdminTab = tab;
+      var tabs = ['products', 'categories', 'events', 'orders', 'settings', 'profile'];
+      for (var i = 0; i < tabs.length; i++) {
+        var el = document.getElementById('adminTab-' + tabs[i]);
+        if (el) el.classList.toggle('hidden', tabs[i] !== tab);
+      }
+      updateAdminTabStyles();
+      renderAdminCurrentTab();
+    }
+    function renderAdminCurrentTab() {
+      if (activeAdminTab === 'products') { populateCategorySelect(document.getElementById('npCategory')); renderAdminProducts(); }
+      else if (activeAdminTab === 'categories') renderAdminCategories();
+      else if (activeAdminTab === 'events') renderAdminEvents();
+      else if (activeAdminTab === 'orders') renderAdminOrders();
+      else if (activeAdminTab === 'settings') { loadSettingsIntoInputs(); renderAdminBanks(); }
+      else if (activeAdminTab === 'profile') { loadProfileTabInputs(); renderAdminSocialLinks(); }
+    }
+
+    function loadProfileTabInputs() {
+      document.getElementById('admProfPreviewImg').src = settings.logoUrl || DEFAULT_LOGO_IMG;
+      document.getElementById('profEditLogoUrl').value = settings.logoUrl || '';
+      document.getElementById('profEditNameAr').value = settings.profileNameAr || 'وردة نولا | Nola Rose';
+      document.getElementById('profEditNameEn').value = settings.profileNameEn || 'Nola Rose';
+      document.getElementById('profEditBioAr').value = settings.profileBioAr || '';
+      document.getElementById('profEditBioEn').value = settings.profileBioEn || '';
+      document.getElementById('profEditWa').value = settings.waNumber || '';
+      document.getElementById('profEditLocAr').value = settings.profileLocAr || 'إشبيلية، الرياض';
+      document.getElementById('profEditLocEn').value = settings.profileLocEn || 'Ishbiliyah, Riyadh';
+      document.getElementById('profEditHoursAr').value = settings.profileHoursAr || 'يومياً 10:00 ص – 11:30 م';
+      document.getElementById('profEditHoursEn').value = settings.profileHoursEn || 'Daily 10:00 AM – 11:30 PM';
+    }
+    function handleProfileTabLogoUpload(e) {
+      if (!e.target.files || !e.target.files[0]) return;
+      compressImage(e.target.files[0], 500, function(url) {
+        document.getElementById('profEditLogoUrl').value = url;
+        document.getElementById('admProfPreviewImg').src = url;
+        settings.logoUrl = url; saveAllState(); setLang(currentLang);
+        showToast(adminLang === 'ar' ? 'تم تحديث صورة البروفايل ✓' : 'Profile picture updated ✓');
+      });
+    }
+    function saveProfileFromTab() {
+      var logoVal = (document.getElementById('profEditLogoUrl').value || '').trim();
+      if (logoVal) settings.logoUrl = logoVal;
+      settings.profileNameAr = (document.getElementById('profEditNameAr').value || '').trim() || 'وردة نولا | Nola Rose';
+      settings.profileNameEn = (document.getElementById('profEditNameEn').value || '').trim() || 'Nola Rose';
+      settings.profileBioAr = (document.getElementById('profEditBioAr').value || '').trim();
+      settings.profileBioEn = (document.getElementById('profEditBioEn').value || '').trim();
+      var waVal = (document.getElementById('profEditWa').value || '').trim();
+      if (waVal) settings.waNumber = waVal;
+      settings.profileLocAr = (document.getElementById('profEditLocAr').value || '').trim();
+      settings.profileLocEn = (document.getElementById('profEditLocEn').value || '').trim();
+      settings.profileHoursAr = (document.getElementById('profEditHoursAr').value || '').trim();
+      settings.profileHoursEn = (document.getElementById('profEditHoursEn').value || '').trim();
+      saveAllState(); setLang(currentLang); loadProfileTabInputs();
+      showToast(adminLang === 'ar' ? 'تم حفظ بيانات البروفايل ✓' : 'Profile saved ✓');
+    }
+
+    function quickFillSocialPreset(label, urlPrefix) {
+      document.getElementById('newSocialLabel').value = label;
+      document.getElementById('newSocialUrl').value = urlPrefix;
+      document.getElementById('newSocialUrl').focus();
+    }
+    function addSocialLink() {
+      var label = (document.getElementById('newSocialLabel').value || '').trim();
+      var url = (document.getElementById('newSocialUrl').value || '').trim();
+      if (!label || !url) { showToast(adminLang === 'ar' ? 'أدخل اسم الرابط والرابط' : 'Enter label and URL'); return; }
+      if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+      if (!Array.isArray(settings.socialLinks)) settings.socialLinks = [];
+      settings.socialLinks.push({ id: 'sl-' + Date.now(), label: label, url: url });
+      document.getElementById('newSocialLabel').value = '';
+      document.getElementById('newSocialUrl').value = '';
+      saveAllState(); renderAdminSocialLinks(); renderFooterSocialLinks();
+      showToast(adminLang === 'ar' ? 'تمت إضافة الرابط ✓' : 'Link added ✓');
+    }
+    function updateSocialLink(id, field, val) {
+      var item = (settings.socialLinks || []).find(function(x, idx) { return (x.id || String(idx)) === id; });
+      if (!item) return;
+      if (field === 'url' && val && !/^https?:\/\//i.test(val)) val = 'https://' + val.trim();
+      item[field] = val.trim(); saveAllState(); renderFooterSocialLinks();
+    }
+    function deleteSocialLink(id) {
+      settings.socialLinks = (settings.socialLinks || []).filter(function(x, idx) { return (x.id || String(idx)) !== id; });
+      saveAllState(); renderAdminSocialLinks(); renderFooterSocialLinks();
+    }
+    function renderAdminSocialLinks() {
+      var box = document.getElementById('adminSocialLinksList');
+      if (!box) return;
+      var isAr = (adminLang === 'ar');
+      var links = settings.socialLinks || [];
+      var html = '';
+      for (var i = 0; i < links.length; i++) {
+        var l = links[i], lid = l.id || String(i);
+        html += '<div class="bg-slate-50 rounded-xl p-3 border border-slate-200 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">' +
+          '<div class="flex-1 grid sm:grid-cols-2 gap-2">' +
+          '<input type="text" value="' + String(l.label || '').replace(/"/g, '&quot;') + '" onchange="updateSocialLink(\'' + lid + '\', \'label\', this.value)" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-bold" />' +
+          '<input type="text" value="' + String(l.url || '').replace(/"/g, '&quot;') + '" onchange="updateSocialLink(\'' + lid + '\', \'url\', this.value)" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs" /></div>' +
+          '<button type="button" onclick="deleteSocialLink(\'' + lid + '\')" class="px-3 py-1.5 rounded-full bg-red-50 text-red-600 text-xs font-bold shrink-0">' + (isAr ? 'حذف' : 'Delete') + '</button></div>';
+      }
+      box.innerHTML = html;
+    }
+
+    function populateCategorySelect(sel, selectedVal) {
+      if (!sel) return;
+      var html = '';
+      for (var i = 0; i < categories.length; i++) {
+        var c = categories[i];
+        html += '<option value="' + c.id + '"' + (c.id === selectedVal ? ' selected' : '') + '>' + c.ar + ' / ' + c.en + '</option>';
+      }
+      sel.innerHTML = html;
+    }
+    function toggleAddProductForm(forceState) {
+      var card = document.getElementById('addProductFormCard');
+      var show = (typeof forceState === 'boolean') ? forceState : card.classList.contains('hidden');
+      card.classList.toggle('hidden', !show);
+      if (show) { populateCategorySelect(document.getElementById('npCategory')); renderNewProdExtraPreviews(); }
+    }
+    function handleNewProdFile(e) {
+      if (!e.target.files[0]) return;
+      compressImage(e.target.files[0], 600, function(dataUrl) { pendingNewProdImg = dataUrl; document.getElementById('npImgUrl').value = dataUrl; });
+    }
+    function handleNewProdExtraFiles(e) {
+      var files = e.target.files;
+      if (!files || !files.length) return;
+      var arr = Array.prototype.slice.call(files);
+      arr.forEach(function(file) {
+        compressImage(file, 600, function(dataUrl) {
+          pendingNewProdExtras.push(dataUrl);
+          renderNewProdExtraPreviews();
+        });
+      });
+      e.target.value = '';
+    }
+    function removeNewProdExtra(idx) {
+      pendingNewProdExtras.splice(idx, 1);
+      renderNewProdExtraPreviews();
+    }
+    function renderNewProdExtraPreviews() {
+      var box = document.getElementById('npExtraPreview');
+      if (!box) return;
+      var html = '';
+      for (var i = 0; i < pendingNewProdExtras.length; i++) {
+        html += '<div class="relative w-14 h-14 rounded-lg border border-slate-300 bg-white overflow-hidden">' +
+          '<img src="' + pendingNewProdExtras[i] + '" class="w-full h-full object-contain" />' +
+          '<button type="button" onclick="removeNewProdExtra(' + i + ')" class="absolute top-0 right-0 w-4 h-4 bg-red-600 text-white text-[10px] leading-none flex items-center justify-center rounded-bl">×</button></div>';
+      }
+      box.innerHTML = html;
+    }
+    function addNewProduct() {
+      var arName = (document.getElementById('npArName').value || '').trim();
+      var enName = (document.getElementById('npEnName').value || '').trim();
+      if (!arName && !enName) { showToast(adminLang === 'ar' ? 'أدخل اسم المنتج' : 'Enter product name'); return; }
+      products.unshift({
+        id: 'p-' + Date.now(),
+        category: document.getElementById('npCategory').value || (categories[0] ? categories[0].id : 'bouquets'),
+        price: parseFloat(document.getElementById('npPrice').value) || 0,
+        arName: arName || enName, enName: enName || arName,
+        arDesc: (document.getElementById('npDescAr').value || '').trim(),
+        enDesc: (document.getElementById('npDescEn').value || '').trim(),
+        img: (document.getElementById('npImgUrl').value || '').trim() || pendingNewProdImg || makeSvgImg('#eef2ee', '#7a917e', enName || arName, '🌹'),
+        gallery: pendingNewProdExtras.slice()
+      });
+      pendingNewProdImg = '';
+      pendingNewProdExtras = [];
+      ['npArName', 'npEnName', 'npPrice', 'npDescAr', 'npDescEn', 'npImgUrl'].forEach(function(id) { document.getElementById(id).value = ''; });
+      renderNewProdExtraPreviews();
+      saveAllState(); toggleAddProductForm(false); renderAdminProducts(); renderProducts();
+      showToast(adminLang === 'ar' ? 'تمت إضافة المنتج ✓' : 'Product added ✓');
+    }
+    function updateProdField(pid, field, value) {
+      var p = products.find(function(x) { return x.id === pid; });
+      if (!p) return;
+      p[field] = (field === 'price') ? (parseFloat(value) || 0) : value;
+      saveAllState(); renderProducts();
+    }
+    function changeProdCardImage(pid, event) {
+      var file = event.target.files && event.target.files[0];
+      if (!file) return;
+      compressImage(file, 600, function(dataUrl) { updateProdField(pid, 'img', dataUrl); renderAdminProducts(); });
+    }
+    function addProdExtraImages(pid, event) {
+      var p = products.find(function(x) { return x.id === pid; });
+      var files = event.target.files;
+      if (!p || !files || !files.length) return;
+      if (!Array.isArray(p.gallery)) p.gallery = [];
+      var arr = Array.prototype.slice.call(files);
+      arr.forEach(function(file) {
+        compressImage(file, 600, function(dataUrl) {
+          p.gallery.push(dataUrl);
+          saveAllState(); renderAdminProducts(); renderProducts();
+        });
+      });
+      event.target.value = '';
+    }
+    function removeProdExtraImage(pid, idx) {
+      var p = products.find(function(x) { return x.id === pid; });
+      if (!p || !Array.isArray(p.gallery)) return;
+      p.gallery.splice(idx, 1);
+      saveAllState(); renderAdminProducts(); renderProducts();
+    }
+    function deleteProductCard(pid) {
+      products = products.filter(function(x) { return x.id !== pid; });
+      saveAllState(); renderAdminProducts(); renderProducts();
+    }
+    function renderAdminProducts() {
+      var list = document.getElementById('adminProductsList');
+      if (!list) return;
+      var isAr = (adminLang === 'ar');
+      document.getElementById('adminProdCount').textContent = products.length;
+      var q = (document.getElementById('adminProdSearch').value || '').trim().toLowerCase();
+      var filtered = products.filter(function(p) {
+        return !q || String(p.arName || '').toLowerCase().indexOf(q) !== -1 || String(p.enName || '').toLowerCase().indexOf(q) !== -1;
+      });
+      var html = '';
+      for (var i = 0; i < filtered.length; i++) {
+        var p = filtered[i], catOpts = '';
+        for (var j = 0; j < categories.length; j++) {
+          var c = categories[j];
+          catOpts += '<option value="' + c.id + '"' + (c.id === p.category ? ' selected' : '') + '>' + c.ar + ' / ' + c.en + '</option>';
+        }
+        var galleryHtml = '';
+        var gal = Array.isArray(p.gallery) ? p.gallery : [];
+        for (var g = 0; g < gal.length; g++) {
+          galleryHtml += '<div class="relative w-12 h-12 rounded-lg border border-slate-300 bg-white overflow-hidden shrink-0">' +
+            '<img src="' + gal[g] + '" class="w-full h-full object-contain" />' +
+            '<button type="button" onclick="removeProdExtraImage(\'' + p.id + '\', ' + g + ')" class="absolute top-0 right-0 w-4 h-4 bg-red-600 text-white text-[10px] leading-none flex items-center justify-center rounded-bl">×</button></div>';
+        }
+        html += '<div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-col md:flex-row gap-4 items-start">' +
+          '<div class="w-full md:w-32 shrink-0 flex flex-col items-center gap-2">' +
+          '<img src="' + (p.img || DEFAULT_LOGO_IMG) + '" class="w-24 h-24 rounded-xl object-contain p-1 bg-[#faf8f5] border border-slate-200" />' +
+          '<label class="w-full text-center px-2 py-1.5 rounded-full bg-[#2d3e36] text-white text-[11px] font-bold cursor-pointer">' +
+          (isAr ? 'تغيير الصورة' : 'Change Image') + '<input type="file" accept="image/*" class="hidden" onchange="changeProdCardImage(\'' + p.id + '\', event)" /></label>' +
+          '<label class="w-full text-center px-2 py-1 rounded-full bg-[#eef2ee] text-[#2d3e36] text-[10px] font-bold cursor-pointer border border-[#7a917e]/40">' +
+          (isAr ? '+ صور إضافية' : '+ Extra Photos') + '<input type="file" accept="image/*" multiple class="hidden" onchange="addProdExtraImages(\'' + p.id + '\', event)" /></label></div>' +
+          '<div class="flex-1 w-full grid grid-cols-1 md:grid-cols-2 gap-3">' +
+          '<div><label class="block text-[11px] font-bold text-slate-500 mb-0.5">' + (isAr ? 'الاسم بالعربي' : 'Arabic Name') + '</label>' +
+          '<input type="text" value="' + String(p.arName || '').replace(/"/g, '&quot;') + '" onchange="updateProdField(\'' + p.id + '\', \'arName\', this.value)" class="w-full px-3 py-1.5 rounded-xl border border-slate-200 text-sm bg-slate-50" /></div>' +
+          '<div><label class="block text-[11px] font-bold text-slate-500 mb-0.5">' + (isAr ? 'الاسم بالإنجليزي' : 'English Name') + '</label>' +
+          '<input type="text" value="' + String(p.enName || '').replace(/"/g, '&quot;') + '" onchange="updateProdField(\'' + p.id + '\', \'enName\', this.value)" class="w-full px-3 py-1.5 rounded-xl border border-slate-200 text-sm bg-slate-50" /></div>' +
+          '<div><label class="block text-[11px] font-bold text-slate-500 mb-0.5">' + (isAr ? 'القسم' : 'Category') + '</label>' +
+          '<select onchange="updateProdField(\'' + p.id + '\', \'category\', this.value)" class="w-full px-3 py-1.5 rounded-xl border border-slate-200 text-sm bg-white">' + catOpts + '</select></div>' +
+          '<div><label class="block text-[11px] font-bold text-slate-500 mb-0.5">' + (isAr ? 'السعر (SAR)' : 'Price (SAR)') + '</label>' +
+          '<input type="number" step="0.01" value="' + p.price + '" onchange="updateProdField(\'' + p.id + '\', \'price\', this.value)" class="w-full px-3 py-1.5 rounded-xl border border-slate-200 text-sm bg-slate-50 font-bold" /></div>' +
+          '<div><label class="block text-[11px] font-bold text-slate-500 mb-0.5">' + (isAr ? 'الوصف بالعربي' : 'Arabic Description') + '</label>' +
+          '<textarea rows="2" onchange="updateProdField(\'' + p.id + '\', \'arDesc\', this.value)" class="w-full px-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-slate-50">' + String(p.arDesc || '').replace(/</g, '&lt;') + '</textarea></div>' +
+          '<div><label class="block text-[11px] font-bold text-slate-500 mb-0.5">' + (isAr ? 'الوصف بالإنجليزي' : 'English Description') + '</label>' +
+          '<textarea rows="2" onchange="updateProdField(\'' + p.id + '\', \'enDesc\', this.value)" class="w-full px-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-slate-50">' + String(p.enDesc || '').replace(/</g, '&lt;') + '</textarea></div>' +
+          (gal.length > 0 ? '<div class="md:col-span-2 flex items-center gap-2 flex-wrap pt-1"><span class="text-[11px] font-bold text-slate-500">' + (isAr ? 'الصور الإضافية:' : 'Extra images:') + '</span>' + galleryHtml + '</div>' : '') +
+          '<div class="md:col-span-2 flex justify-end"><button type="button" onclick="deleteProductCard(\'' + p.id + '\')" class="px-4 py-1.5 rounded-full bg-red-50 text-red-600 text-xs font-bold">' + (isAr ? 'حذف' : 'Delete') + '</button></div></div></div>';
+      }
+      list.innerHTML = html;
+    }
+
+    function addCategory() {
+      var ar = (document.getElementById('newCatAr').value || '').trim();
+      var en = (document.getElementById('newCatEn').value || '').trim();
+      if (!ar && !en) return;
+      categories.push({ id: 'cat-' + Date.now(), ar: ar || en, en: en || ar, icon: (document.getElementById('newCatIcon').value || '🌸').trim() });
+      document.getElementById('newCatAr').value = ''; document.getElementById('newCatEn').value = '';
+      saveAllState(); renderAdminCategories(); renderCircularCategories(); renderCategories();
+    }
+    function deleteCategory(cid) {
+      categories = categories.filter(function(c) { return c.id !== cid; });
+      saveAllState(); renderAdminCategories(); renderCircularCategories(); renderCategories();
+    }
+    function renderAdminCategories() {
+      var isAr = (adminLang === 'ar'), html = '';
+      for (var i = 0; i < categories.length; i++) {
+        var c = categories[i];
+        html += '<div class="bg-white rounded-xl p-3 border border-slate-200 flex items-center justify-between">' +
+          '<span class="font-bold text-sm text-[#2d3e36]">' + (c.icon || '🌸') + ' ' + (isAr ? c.ar : c.en) + ' — <span class="font-normal text-slate-500">' + (isAr ? c.en : c.ar) + '</span></span>' +
+          '<button type="button" onclick="deleteCategory(\'' + c.id + '\')" class="px-3 py-1 rounded-full bg-red-50 text-red-600 text-xs font-bold">' + (isAr ? 'حذف' : 'Delete') + '</button></div>';
+      }
+      document.getElementById('adminCategoriesList').innerHTML = html;
+    }
+
+    function addEvent() {
+      var arT = (document.getElementById('newEvAr').value || '').trim();
+      var enT = (document.getElementById('newEvEn').value || '').trim();
+      if (!arT && !enT) return;
+      events.push({
+        id: 'ev-' + Date.now(), arTitle: arT || enT, enTitle: enT || arT,
+        price: (document.getElementById('newEvPrice').value || '').trim() || 'SAR 1,000',
+        arDesc: (document.getElementById('newEvDescAr').value || '').trim(),
+        enDesc: (document.getElementById('newEvDescEn').value || '').trim()
+      });
+      ['newEvAr', 'newEvEn', 'newEvPrice', 'newEvDescAr', 'newEvDescEn'].forEach(function(id) { document.getElementById(id).value = ''; });
+      saveAllState(); renderAdminEvents(); renderEvents();
+    }
+    function deleteEvent(eid) {
+      events = events.filter(function(e) { return e.id !== eid; });
+      saveAllState(); renderAdminEvents(); renderEvents();
+    }
+    function renderAdminEvents() {
+      var isAr = (adminLang === 'ar'), html = '';
+      for (var i = 0; i < events.length; i++) {
+        var ev = events[i];
+        html += '<div class="bg-white rounded-xl p-4 border border-slate-200 flex items-center justify-between gap-3">' +
+          '<div><div class="font-bold text-sm text-[#2d3e36]">' + (isAr ? ev.arTitle : ev.enTitle) + ' (' + ev.price + ')</div>' +
+          '<div class="text-xs text-slate-500">' + (isAr ? ev.arDesc : ev.enDesc) + '</div></div>' +
+          '<button type="button" onclick="deleteEvent(\'' + ev.id + '\')" class="px-3 py-1 rounded-full bg-red-50 text-red-600 text-xs font-bold shrink-0">' + (isAr ? 'حذف' : 'Delete') + '</button></div>';
+      }
+      document.getElementById('adminEventsList').innerHTML = html;
+    }
+
+    function updateOrdersBadge() {
+      var unread = orders.filter(function(o) { return !o.read; }).length;
+      var badge = document.getElementById('ordersBadge');
+      if (!badge) return;
+      badge.textContent = unread; badge.classList.toggle('hidden', unread === 0);
+    }
+    function markAllOrdersRead() { orders.forEach(function(o) { o.read = true; }); saveAllState(); updateOrdersBadge(); renderAdminOrders(); }
+    function clearOrders() { orders = []; saveAllState(); updateOrdersBadge(); renderAdminOrders(); }
+    function renderAdminOrders() {
+      var isAr = (adminLang === 'ar'), list = document.getElementById('adminOrdersList');
+      if (!list) return;
+      if (orders.length === 0) { list.innerHTML = '<div class="bg-white rounded-2xl p-8 text-center text-slate-500 border border-slate-200">' + (isAr ? 'لا توجد طلبات حتى الآن.' : 'No orders yet.') + '</div>'; return; }
+      var html = '';
+      for (var i = 0; i < orders.length; i++) {
+        var o = orders[i];
+        html += '<div class="bg-white rounded-2xl p-4 border ' + (o.read ? 'border-slate-200' : 'border-red-300 bg-red-50/30') + ' space-y-1 text-sm">' +
+          '<div class="flex justify-between font-bold text-[#2d3e36]"><span>' + o.name + ' (' + o.phone + ')</span><span>' + o.total + '</span></div>' +
+          '<div class="text-xs text-slate-600">' + o.items + '</div>' +
+          '<div class="text-xs text-slate-500">' + (o.senderPhone ? ('Sender: ' + o.senderPhone + ' • ') : '') + (o.deliveryDate || '') + ' ' + (o.timeSlot || '') + '</div>' +
+          (o.giftCardPhoto ? '<div class="text-xs text-emerald-700 font-semibold">' + o.giftCardPhoto + '</div>' : '') +
+          '<div class="text-xs text-slate-500 flex flex-wrap justify-between gap-2 pt-1"><span>' + o.payment + ' • ' + o.date + '</span>' +
+          '<a href="' + o.mapsUrl + '" target="_blank" class="text-[#2d3e36] font-bold underline">' + (isAr ? 'فتح الموقع' : 'Open Map') + '</a></div></div>';
+      }
+      list.innerHTML = html;
+    }
+
+    function loadSettingsIntoInputs() {
+      document.getElementById('setAnnAr').value = settings.announcementAr || DEFAULT_SETTINGS.announcementAr;
+      document.getElementById('setAnnEn').value = settings.announcementEn || DEFAULT_SETTINGS.announcementEn;
+      document.getElementById('setWa').value = settings.waNumber || '';
+      document.getElementById('setRate').value = settings.deliveryRate || 1.5;
+      document.getElementById('setLat').value = settings.storeLat || 24.799607;
+      document.getElementById('setLng').value = settings.storeLng || 46.814547;
+      document.getElementById('setLogoUrl').value = settings.logoUrl || '';
+      document.getElementById('setHeroCardUrl').value = settings.heroCardImage || '';
+      document.getElementById('setHeroColor').value = settings.heroBgColor || '#7a917e';
+      document.getElementById('setSheetUrl').value = settings.sheetWebhookUrl || '';
+    }
+    function applyHeroPreset(hex) {
+      settings.heroBgColor = hex;
+      document.getElementById('setHeroColor').value = hex;
+      document.documentElement.style.setProperty('--hero-bg', hex);
+      saveAllState();
+    }
+    function handleLogoUpload(e) {
+      if (!e.target.files[0]) return;
+      compressImage(e.target.files[0], 400, function(url) { document.getElementById('setLogoUrl').value = url; settings.logoUrl = url; saveAllState(); setLang(currentLang); });
+    }
+    function handleHeroCardUpload(e) {
+      if (!e.target.files[0]) return;
+      compressImage(e.target.files[0], 900, function(url) { document.getElementById('setHeroCardUrl').value = url; settings.heroCardImage = url; saveAllState(); setLang(currentLang); });
+    }
+    function saveSettingsFromInputs() {
+      settings.announcementAr = (document.getElementById('setAnnAr').value || '').trim() || DEFAULT_SETTINGS.announcementAr;
+      settings.announcementEn = (document.getElementById('setAnnEn').value || '').trim() || DEFAULT_SETTINGS.announcementEn;
+      settings.announcementDismissed = false;
+      settings.waNumber = (document.getElementById('setWa').value || '').trim();
+      settings.deliveryRate = parseFloat(document.getElementById('setRate').value) || 1.5;
+      settings.storeLat = parseFloat(document.getElementById('setLat').value) || 24.799607;
+      settings.storeLng = parseFloat(document.getElementById('setLng').value) || 46.814547;
+      settings.logoUrl = (document.getElementById('setLogoUrl').value || '').trim() || DEFAULT_LOGO_IMG;
+      settings.heroCardImage = (document.getElementById('setHeroCardUrl').value || '').trim();
+      settings.sheetWebhookUrl = (document.getElementById('setSheetUrl').value || '').trim();
+      var np = (document.getElementById('setNewPass').value || '').trim();
+      if (np) { settings.adminPass = np; document.getElementById('setNewPass').value = ''; }
+      saveAllState(); setLang(currentLang);
+      showToast(adminLang === 'ar' ? 'تم حفظ الإعدادات ✓' : 'Settings saved ✓');
+    }
+    function copyAppsScript() {
+      var code = 'function doPost(e){var s=SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();var d=JSON.parse(e.postData.contents);s.appendRow([d.date,d.id||"",d.senderPhone||"",d.name,d.phone,d.deliveryDate||"",d.timeSlot||"",d.items,d.distanceKm||"",d.deliveryFee||"",d.subtotal||"",d.payment,d.total,d.mapsUrl,d.cardMsg||"",d.giftCardPhoto||""]);return ContentService.createTextOutput("OK");}';
+      copyText(code);
+    }
+
+    function addBankAccount() {
+      var name = (document.getElementById('newBankName').value || '').trim();
+      var iban = (document.getElementById('newBankIban').value || '').trim();
+      if (!name || !iban) return;
+      if (!Array.isArray(settings.bankAccounts)) settings.bankAccounts = [];
+      settings.bankAccounts.push({
+        id: 'bank-' + Date.now(), name: name,
+        holder: (document.getElementById('newBankHolder').value || '').trim() || 'Nola Rose',
+        iban: iban, note: (document.getElementById('newBankNote').value || '').trim()
+      });
+      ['newBankName', 'newBankHolder', 'newBankIban', 'newBankNote'].forEach(function(id) { document.getElementById(id).value = ''; });
+      saveAllState(); renderAdminBanks();
+    }
+    function deleteBankAccount(bid) {
+      settings.bankAccounts = (settings.bankAccounts || []).filter(function(b) { return b.id !== bid; });
+      saveAllState(); renderAdminBanks();
+    }
+    function renderAdminBanks() {
+      var isAr = (adminLang === 'ar'), html = '';
+      var banks = settings.bankAccounts || [];
+      for (var i = 0; i < banks.length; i++) {
+        var b = banks[i];
+        html += '<div class="bg-slate-50 rounded-xl p-3 border border-slate-200 flex items-center justify-between gap-2 text-sm">' +
+          '<div><strong>' + b.name + '</strong> — ' + b.holder + ' | <code>' + b.iban + '</code></div>' +
+          '<button type="button" onclick="deleteBankAccount(\'' + b.id + '\')" class="px-3 py-1 rounded-full bg-red-50 text-red-600 text-xs font-bold">' + (isAr ? 'حذف' : 'Delete') + '</button></div>';
+      }
+      document.getElementById('adminBanksList').innerHTML = html;
+    }
+
+    function saveAndPreviewLocal() {
+      saveAllState(); closeAdminModal(); setLang(currentLang);
+      showToast(adminLang === 'ar' ? 'تم الحفظ والمعاينة ✓' : 'Saved & previewing ✓');
+    }
+
+    function buildCleanExportHtml() {
+      var clone = document.documentElement.cloneNode(true);
+      var modalIds = ['adminModal', 'cartModal', 'quickViewModal', 'lightboxModal'];
+      for (var i = 0; i < modalIds.length; i++) {
+        var m = clone.querySelector('#' + modalIds[i]);
+        if (m) m.classList.remove('open');
+      }
+      var passInp = clone.querySelector('#adminPassInput');
+      if (passInp) passInp.value = '';
+      var errEl = clone.querySelector('#adminPassError');
+      if (errEl) errEl.classList.add('hidden');
+
+      var prevSeed = clone.querySelectorAll('script[data-nola-seed="1"]');
+      for (var s = 0; s < prevSeed.length; s++) {
+        if (prevSeed[s].parentNode) prevSeed[s].parentNode.removeChild(prevSeed[s]);
+      }
+
+      var seedPayload = {
+        categories: categories,
+        products: products,
+        events: events,
+        settings: settings
+      };
+      var safeSeedJson = JSON.stringify(seedPayload).replace(/<\/script>/gi, '<\\/script>');
+      var seedTag = '\n<script data-nola-seed="1">window.__NOLA_SEED=' + safeSeedJson + ';<\/script>\n';
+
+      var html = '<!DOCTYPE html>\n' + clone.outerHTML;
+      html = html.replace(/<script data-nola-seed="1">[\s\S]*?<\/script>/gi, '');
+      html = html.replace('</head>', seedTag + '</head>');
+      return html;
+    }
+
+    function exportFullHtml() {
+      saveAllState();
+      var docHtml = buildCleanExportHtml();
+      var blob = new Blob([docHtml], { type: 'text/html;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'index.html';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+      showToast(adminLang === 'ar' ? 'تم تصدير index.html بنجاح ✓' : 'index.html exported successfully ✓');
+    }
+
+    function factoryResetStore() {
+      categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+      products = JSON.parse(JSON.stringify(DEFAULT_PRODUCTS));
+      events = JSON.parse(JSON.stringify(DEFAULT_EVENTS));
+      settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
+      orders = [];
+      saveAllState(); setLang(currentLang); renderAdminCurrentTab();
+      showToast(adminLang === 'ar' ? 'تمت إعادة ضبط المصنع' : 'Factory reset complete');
+    }
+
+    function checkAdminRoute() {
+      var hasAdminHash = (location.hash === '#admin');
+      var hasAdminQuery = (location.search.indexOf('admin=nola') !== -1);
+      if (hasAdminHash || hasAdminQuery) {
+        openAdminModal();
+      } else {
+        var adm = document.getElementById('adminModal');
+        if (adm) adm.classList.remove('open');
+      }
+    }
+
+    function bootstrapStore() {
+      var adm = document.getElementById('adminModal');
+      if (adm) adm.classList.remove('open');
+
+      var seed = window.__NOLA_SEED || null;
+      categories = seed && seed.categories ? seed.categories : safeLoadLS(STORAGE_PREFIX + 'categories', JSON.parse(JSON.stringify(DEFAULT_CATEGORIES)));
+      products = seed && seed.products ? seed.products : safeLoadLS(STORAGE_PREFIX + 'products', JSON.parse(JSON.stringify(DEFAULT_PRODUCTS)));
+      events = seed && seed.events ? seed.events : safeLoadLS(STORAGE_PREFIX + 'events', JSON.parse(JSON.stringify(DEFAULT_EVENTS)));
+      settings = seed && seed.settings ? Object.assign({}, DEFAULT_SETTINGS, seed.settings) : Object.assign({}, DEFAULT_SETTINGS, safeLoadLS(STORAGE_PREFIX + 'settings', {}));
+      cart = safeLoadLS(CART_KEY, []);
+      orders = safeLoadLS(STORAGE_PREFIX + 'orders', []);
+      var savedLang = localStorage.getItem(STORAGE_PREFIX + 'lang');
+      currentLang = (savedLang === 'en') ? 'en' : 'ar';
+      var savedAdminLang = localStorage.getItem(STORAGE_PREFIX + 'admin_lang');
+      adminLang = (savedAdminLang === 'en') ? 'en' : currentLang;
+
+      ensureDefaultDeliveryDate();
+      setLang(currentLang);
+      checkAdminRoute();
+
+      NolaDB.open().then(function() {
+        return Promise.all([
+          NolaDB.get(STORAGE_PREFIX + 'products'),
+          NolaDB.get(STORAGE_PREFIX + 'categories'),
+          NolaDB.get(STORAGE_PREFIX + 'events'),
+          NolaDB.get(STORAGE_PREFIX + 'settings'),
+          NolaDB.get(STORAGE_PREFIX + 'orders')
+        ]);
+      }).then(function(res) {
+        if (!seed && Array.isArray(res[0]) && res[0].length > 0) products = res[0];
+        if (!seed && Array.isArray(res[1]) && res[1].length > 0) categories = res[1];
+        if (!seed && Array.isArray(res[2]) && res[2].length > 0) events = res[2];
+        if (!seed && res[3] && typeof res[3] === 'object') settings = Object.assign({}, DEFAULT_SETTINGS, res[3]);
+        if (Array.isArray(res[4])) orders = res[4];
+        setLang(currentLang);
+      }).catch(function() {});
+    }
+
+    document.addEventListener('DOMContentLoaded', bootstrapStore);
+    window.addEventListener('hashchange', checkAdminRoute);
+  </script>
+</body>
+</html>
